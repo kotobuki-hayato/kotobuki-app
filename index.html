@@ -286,7 +286,7 @@ tr.fut td{color:var(--sub)} tr.cx td{color:var(--shu)}
 .endlist{margin-top:18px} .endlist summary{cursor:pointer;list-style:none} .endlist summary::-webkit-details-marker{display:none} .endlist summary h3{font-size:14px;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px} .endlist summary h3::before{content:"▸";color:var(--sub);transition:transform .15s} .endlist[open] summary h3::before{transform:rotate(90deg)} .endlist summary small{color:var(--sub);font-weight:400} .endlist .oc{margin-left:auto;font-size:13px;color:var(--ai);text-decoration:underline;text-underline-offset:3px}
 .soonbox summary{cursor:pointer;list-style:none} .soonbox summary::-webkit-details-marker{display:none} .soonbox summary h2{display:flex;align-items:center;gap:8px} .soonbox summary h2::before{content:"▸";color:var(--sub);font-size:14px;transition:transform .15s} .soonbox[open] summary h2::before{transform:rotate(90deg)} .soonbox summary small{color:var(--sub);font-weight:400;font-size:13px} .soonbox .oc{margin-left:auto;font-size:14px;font-weight:700;color:var(--ai);text-decoration:underline;text-underline-offset:3px;white-space:nowrap} .soonbox summary h2{flex-wrap:wrap}
 .calls .crow{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)} .calls .crow > button[data-id]{flex:1;border-top:0;min-width:0} .calls .crow .tick{flex:none}
-table.ana th{font-size:12px;color:var(--sub);font-weight:600;white-space:nowrap} table.ana td.r,table.ana th.r{text-align:right;white-space:nowrap} table.ana tr.tot td{font-weight:700} .anactl{display:flex;gap:10px 18px;flex-wrap:wrap;justify-content:space-between;margin:0 0 12px} .anawrap{overflow-x:auto;margin:0 0 6px} table.ana td{padding:8px} table.ana tr:hover td{background:var(--ai-weak)} table.ana.heat{width:auto} table.ana.heat td,table.ana.heat th{min-width:40px;text-align:center} .rbar{display:inline-block;width:52px;height:6px;border-radius:3px;background:var(--line);margin-right:8px;vertical-align:middle;overflow:hidden} .rbar i{display:block;height:100%;background:var(--ai)} .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:0 0 14px} .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px} .kpi small{display:block;color:var(--sub);font-size:12px;margin-bottom:2px} .kpi b{font-size:22px;font-weight:700;margin-right:4px} .kpi span{color:var(--sub);font-size:12px} .warnline{color:var(--shu)}
+table.ana th{font-size:12px;color:var(--sub);font-weight:600;white-space:nowrap} table.ana td.r,table.ana th.r{text-align:right;white-space:nowrap} table.ana tr.tot td{font-weight:700} .anamon{border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px} .anamon.on{background:var(--ink);color:var(--surface);border-color:var(--ink)} .anactl{display:flex;gap:10px 18px;flex-wrap:wrap;justify-content:space-between;margin:0 0 12px} .anawrap{overflow-x:auto;margin:0 0 6px} table.ana td{padding:8px} table.ana tr:hover td{background:var(--ai-weak)} table.ana.heat{width:auto} table.ana.heat td,table.ana.heat th{min-width:40px;text-align:center} .rbar{display:inline-block;width:52px;height:6px;border-radius:3px;background:var(--line);margin-right:8px;vertical-align:middle;overflow:hidden} .rbar i{display:block;height:100%;background:var(--ai)} .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:0 0 14px} .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px} .kpi small{display:block;color:var(--sub);font-size:12px;margin-bottom:2px} .kpi b{font-size:22px;font-weight:700;margin-right:4px} .kpi span{color:var(--sub);font-size:12px} .warnline{color:var(--shu)}
 table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices input{width:7.5em}
 @media (max-width:700px){ .rbars .brow{grid-template-columns:78px 36px 1fr 1fr 1fr;gap:6px;font-size:11.5px;padding:4px 2px} .rbars .brow span:nth-child(2){display:none} .calls .crow{flex-wrap:wrap} }
 .nbtn{border:0;cursor:pointer;font:inherit;font-weight:700} .nbtn:hover{filter:brightness(.92);text-decoration:underline} .n.plain{background:none;color:inherit;padding:0 2px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
@@ -720,7 +720,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '11/28-1';
+const APP_VER = '11/28-2';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2057,15 +2057,19 @@ function viewAna() {
   if (!canAna()) return '<p class="guide">この画面は管理者とエリマネだけが見られます。</p>';
   if (!state.anaLoaded) loadAna();
   const B = anaBase(), per = state.anaPer || '3', sec = state.anaSec || 'new', T = B.T;
-  const td0 = dayToDate(T), fromDay = per === 'all' ? -Infinity : Math.round(Date.UTC(td0.getUTCFullYear(), td0.getUTCMonth() - (Number(per) - 1), 1) / DAY_MS);
-  const inPer = d => d >= fromDay && d <= T;
+  /* 期間：今月・3か月・6か月・全期間、または「m:YYYY-MM」で1つの月 */
+  const td0 = dayToDate(T), mon = per.startsWith('m:') ? per.slice(2) : null;
+  const fromDay = mon ? toDay(mon + '-01') : per === 'all' ? -Infinity : Math.round(Date.UTC(td0.getUTCFullYear(), td0.getUTCMonth() - (Number(per) - 1), 1) / DAY_MS);
+  const toEnd = mon ? Math.min(T, Math.round(Date.UTC(+mon.slice(0, 4), +mon.slice(5), 0) / DAY_MS)) : T;
+  const inPer = d => d >= fromDay && d <= toEnd;
+  const allMonths = [...new Set(B.all.filter(r => !r.deleted && r.day <= T).map(r => anaYm(r.day)))].sort().reverse();
   const NS = B.news.filter(n => inPer(n.day) && (!state.staff || n.staff === state.staff));
   const buys = []; for (const [, x] of B.by) { const f = x.v[0]; for (const p of x.pay) if (p.buy && inPer(p.day) && (!state.staff || p.staff === state.staff)) buys.push(Object.assign({ isNew: f.isNew && p.day <= f.day + 30 }, p)); }
   const scope = state.store ? shortStore(state.store) : state.area || (fcSplit() ? '全エリア（直営）' : '全エリア');
   const nb = NS.filter(n => n.bought).length, ns = NS.reduce((a, n) => a + n.sales, 0), bs = buys.reduce((a, b) => a + b.price, 0);
   const chips = (list, cur, key) => list.map(([k, l]) => `<button class="chip" data-${key}="${k}" aria-pressed="${cur === k}">${l}</button>`).join('');
-  let h = `<p class="guide">管理者とエリマネだけに見える画面です。${esc(scope)}${state.staff ? '・' + esc(state.staff) : ''}／${per === 'all' ? '入っているデータ全部' : md(fromDay) + '〜' + md(T)}</p>
-  <div class="anactl"><div class="chips">${chips([['1', '今月'], ['3', '3か月'], ['6', '6か月'], ['all', '全期間']], per, 'anaper')}</div><div class="chips">${chips(ANA_SECS, sec, 'anasec')}</div></div>
+  let h = `<p class="guide">管理者とエリマネだけに見える画面です。${esc(scope)}${state.staff ? '・' + esc(state.staff) : ''}／${mon ? anaYmLabel(mon) + 'の1か月' : per === 'all' ? '入っているデータ全部' : md(fromDay) + '〜' + md(T)}</p>
+  <div class="anactl"><div class="chips">${chips([['1', '今月'], ['3', '3か月'], ['6', '6か月'], ['all', '全期間']], per, 'anaper')}<select class="anamon${mon ? ' on' : ''}" data-anamonth aria-label="月を選ぶ"><option value="">月を選ぶ</option>${allMonths.map(k => `<option value="${k}"${k === mon ? ' selected' : ''}>${anaYmLabel(k)}</option>`).join('')}</select></div><div class="chips">${chips(ANA_SECS, sec, 'anasec')}</div></div>
   <div class="kpis">
     <div class="kpi"><small>新規数</small><b>${NS.length}</b><span>人</span></div>
     <div class="kpi"><small>回数券の購入率</small><b>${pct(nb, NS.length)}</b><span>${nb}人が購入</span></div>
@@ -2284,6 +2288,7 @@ document.addEventListener('keydown', e => { // 一覧の行はキーボードで
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset && t.dataset.anamonth !== undefined) { state.anaPer = t.value ? 'm:' + t.value : 'all'; render(); return; }
   if (t.id === 'file') { if (t.files.length) loadFiles([...t.files]); }
   else if (t.id === 'mig') { if (t.files.length) importMigration(t.files[0]); }
   else if (t.id === 'asOf') { const d = toDay(t.value); if (d !== null && canUpload()) {

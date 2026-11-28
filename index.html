@@ -306,7 +306,7 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .addbox{margin:12px 0 4px} .addbox label{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap} .addbox input{flex:1;max-width:320px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:38px;font-size:15px;color:var(--ink)}
 #addres{display:grid;gap:2px;margin-top:6px;max-width:640px} .addhit{text-align:left;background:none;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:13px} .addhit:hover{background:var(--sunken)} .addhit small{color:var(--sub)}
 .outbox{margin-top:10px;font-size:13px} .outbox summary{cursor:pointer;color:var(--sub)}
-.ctmonths{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px}
+.ctmonths{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px} .lk.ctn{font-variant-numeric:tabular-nums} .ctres{display:block;font-weight:700;color:var(--sub)} .ctres.back{color:var(--tokiwa)} .ctres.no{color:var(--shu)}
 .cth{font-size:14px;margin:16px 0 4px;color:var(--sub);font-weight:700}
 .cttbl{table-layout:fixed;width:100%;min-width:480px} .cttbl th:first-child{width:34%} .cttbl td.r,.cttbl th.r{white-space:nowrap} .cttbl .pct{display:inline-block;min-width:3.2em;margin-left:6px;color:var(--sub);font-size:12px}
 .top .me{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
@@ -720,7 +720,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '11/21-1';
+const APP_VER = '11/28-1';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -1380,9 +1380,19 @@ function sumTable(title, desc, first, extra, rows, total) {
     ${rows.map(line).join('')}${total ? line({ cell: '<b>合計</b>', ps: total }) : ''}</table></div>
     <p class="note" style="margin-top:6px">「予約なし」は、キャンセルしたまま・次回予約なし・しばらく来ていない人をまとめた人数です。その右の4つは、そのうち最後の来院から2週間以上たっている人を、日数で分けたものです（2週間未満の人は「予約なし」だけに入ります）。</p></div>`;
 }
+function openCtList(x) {
+  const res = r => { const d = toDay(r.c.d), v = r.p.visits.find(q => q.day > d && q.day <= d + CT_WINDOW);
+    return v ? { k: 0, t: `${md(v.day)}に来院`, cls: 'back' } : r.back ? { k: 1, t: `${md(r.p.booking.day)}に予約あり（結果待ち）`, cls: 'back' } : r.wait ? { k: 2, t: '結果待ち', cls: '' } : { k: 3, t: '戻っていない', cls: 'no' }; };
+  const rs = x.recs.map(r => Object.assign({ res: res(r) }, r)).sort((a, b) => a.res.k - b.res.k || (toDay(b.c.d) - toDay(a.c.d)));
+  const b = rs.filter(r => r.back).length;
+  $('#dlg').innerHTML = `<div class="dh"><div><h2 id="dlgTitle">${esc(x.title)}</h2><small>送った${rs.length}人のうち、戻った人 ${b}人。名前を押すと、その人の詳しい内容が開きます。</small></div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
+    <div class="db"><div class="mini">${rs.map(r => `<button data-id="${esc(r.p.id)}"><span><b>${esc(pname(r.p))}</b> <small>${esc(tanto(r.p))}</small></span><span><span class="ctres ${r.res.cls}">${r.res.t}</span> <small>${METHOD[r.m] || r.m} ${md(toDay(r.c.d))}に送信・最後の来院 ${md(r.p.last.day)}</small></span></button>`).join('')}</div></div>`;
+  const dlg = $('#dlg'); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+}
 function openList(i) {
   const x = plists[i]; if (!x) return;
   state.fromList = i; state.openId = null;
+  if (x.recs) return openCtList(x);
   const ps = x.ps.slice().sort(sorter);
   $('#dlg').innerHTML = `<div class="dh"><div><h2 id="dlgTitle">${esc(x.title)}</h2><small>${ps.length}人。名前を押すと、その人の詳しい内容が開きます。</small></div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
     <div class="db"><div class="mini">${ps.map(p => `<button data-id="${esc(p.id)}"><span><b>${esc(pname(p))}</b> <small>${esc(tanto(p))}</small></span><span>${esc(ticketText(p))} <small>${LABEL[p.status]}・最後の来院 ${md(p.last.day)}（${sinceLast(p)}日前）</small></span></button>`).join('')}</div></div>`;
@@ -1462,8 +1472,10 @@ function contactTable() {
   const months = [...new Set(recs.map(r => r.ym))].sort().reverse();
   if (!state.ctMonth || !months.includes(state.ctMonth)) state.ctMonth = months[0];
   const sel = recs.filter(r => r.ym === state.ctMonth);
-  const cell = l => { const n = l.length, b = l.filter(r => r.back).length; return n ? `<b>${b}</b>/${n}人<small class="pct">${Math.round(b / n * 100)}%</small>` : '<span style="color:var(--sub)">—</span>'; };
-  const row = (name, l) => `<tr><td>${name}</td><td class="r">${cell(l.filter(r => r.m === 'line'))}</td><td class="r">${cell(l.filter(r => r.m === 'letter'))}</td><td class="r">${cell(l)}</td></tr>`;
+  /* 数字を押すと、送った人と戻った人の一覧が開く */
+  const cell = (l, title) => { const n = l.length, b = l.filter(r => r.back).length; if (!n) return '<span style="color:var(--sub)">—</span>'; plists.push({ title, recs: l }); return `<button class="lk ctn" data-plist="${plists.length - 1}" title="誰が戻ったかを見る"><b>${b}</b>/${n}人</button><small class="pct">${Math.round(b / n * 100)}%</small>`; };
+  const plain = h => h.replace(/<[^>]+>/g, '').replace(/結果待ちあり/, '').trim();
+  const row = (name, l, ctx) => { const t = (ctx ? ctx + '・' : '') + plain(name); return `<tr><td>${name}</td><td class="r">${cell(l.filter(r => r.m === 'line'), t + '・LINE')}</td><td class="r">${cell(l.filter(r => r.m === 'letter'), t + '・手紙')}</td><td class="r">${cell(l, t + '・LINEと手紙')}</td></tr>`; };
   const head = first => `<tr><th>${first}</th><th class="r">LINE</th><th class="r">手紙</th><th class="r">合計</th></tr>`;
   const groups = CT_GROUPS.filter(([k]) => sel.some(r => r.g === k));
   const byKey = new Map(); for (const r of sel) { const k = state.single ? r.p.staff : shortStore(r.p.store); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
@@ -1474,9 +1486,9 @@ function contactTable() {
     <div style="overflow-x:auto"><table class="cttbl">${head('送った月')}${shown.map(ym => row(`<button class="lk" data-ctmonth="${ym}">${ymLabel(ym)}</button>${recs.some(r => r.ym === ym && r.wait) ? ' <small style="color:var(--sub)">結果待ちあり</small>' : ''}`, recs.filter(r => r.ym === ym))).join('')}${shown.length > 1 ? row('<b>合計</b>', recs.filter(r => shown.includes(r.ym))) : ''}</table></div>
     <div class="ctmonths" role="group" aria-label="内訳を見る月">${shown.map(ym => `<button class="chip" data-ctmonth="${ym}" aria-pressed="${ym === state.ctMonth}">${ymLabel(ym)}</button>`).join('')}</div>
     <h3 class="cth">${ymLabel(state.ctMonth)}　送ったときの状況ごと</h3>
-    <div style="overflow-x:auto"><table class="cttbl">${head('状況')}${groups.map(([k, n]) => row(n, sel.filter(r => r.g === k))).join('')}${groups.length > 1 ? row('<b>合計</b>', sel) : ''}</table></div>
+    <div style="overflow-x:auto"><table class="cttbl">${head('状況')}${groups.map(([k, n]) => row(n, sel.filter(r => r.g === k), ymLabel(state.ctMonth))).join('')}${groups.length > 1 ? row('<b>合計</b>', sel, ymLabel(state.ctMonth)) : ''}</table></div>
     <h3 class="cth">${ymLabel(state.ctMonth)}　${state.single ? '担当ごと' : '院ごと'}</h3>
-    <div style="overflow-x:auto"><table class="cttbl">${head(state.single ? '担当' : '院')}${[...byKey.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => row(esc(k), l)).join('')}${byKey.size > 1 ? row('<b>合計</b>', sel) : ''}</table></div>
+    <div style="overflow-x:auto"><table class="cttbl">${head(state.single ? '担当' : '院')}${[...byKey.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => row(esc(k), l, ymLabel(state.ctMonth))).join('')}${byKey.size > 1 ? row('<b>合計</b>', sel, ymLabel(state.ctMonth)) : ''}</table></div>
     <p class="note" style="margin-top:8px">人数が少ないうちは、割合が大きく動きます。人数とあわせて見てください。${nWaitAll ? `「結果待ちあり」の月は、まだ数字が確定していません（${ymLabel(state.ctMonth)}の結果待ちは${nWait}件）。報告には、結果待ちがなくなった月の数字を使ってください。` : ''}前からの記録の「送ったときの状況」は、来院データから推定しています。</p></div>`;
 }
 /* 空いた期間ごとの戻りやすさ：LINE・手紙を送ったときに空いていた日数と、何もしなかった人が自然に戻った割合を並べる */

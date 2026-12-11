@@ -476,7 +476,7 @@ const RE_BUY = /([A-Za-z]*)\s*(\d+)\s*回(?:数券|券|数)/; // 「S10回券」
 const RE_USE3 = /^\s*([A-Za-z]+)\s*(\d+)\s*回券/;        // 施術メニューとして登録された「R3回券」は、その回数券の1回分
 const RE_HALF = /0\.5\s*回分/;
 const RE_SUB = /サブスク.*?月\s*(\d+)\s*(?:回)?プラン/;
-const SUB_LIVE = 40; // 最後のサブスクの入金からこの日数までは「加入中」とみなす（毎月の入金）
+const SUB_LIVE = 62; // 最後のサブスクの会計からこの日数までは「加入中」。毎月25日の引き落としを、その前後の来院でまとめて会計するので、2か月分の余裕をみる
 
 const DEFAULT_PRICES = { S5: 37500, S10: 70000, S15: 100000, S20: 120000, R5: 70000, R10: 130000, R15: 180000, R30: 300000 };
 const DEFAULT_SETTINGS = { b1: 6, d1: 7, b2: 12, d2: 14, d3: 28, renewDays: 14, tol: 3, soon: 3, awayDays: 60, alertDays: 30, startDay: '', renewRate: 60, prices: DEFAULT_PRICES };
@@ -642,7 +642,7 @@ function buildModel(data, settings, asOf, pace, asOfByStore) {
     if (booking) cancelledNext = null;
     if (!booking && !cancelledNext && last) { const later = cancels.filter(d => d > last.day); if (later.length) cancelledNext = later[later.length - 1]; } // 前回の来院より後のキャンセルは、あとから読み込んだ分も拾う
 
-    /* サブスク：最後の入金が回数券の購入より新しく、40日以内なら加入中。来院の目安は 30÷月の回数 日ごと */
+    /* サブスク：最後の会計が回数券の購入より新しく、62日以内なら加入中。来院の目安は 30÷月の回数 日ごと */
     const subPays = visits.filter(v => v.subN);
     const lastSub = subPays.length ? subPays[subPays.length - 1] : null;
     const sub = lastSub && (!tickets.length || tickets[tickets.length - 1].start === null || lastSub.day >= tickets[tickets.length - 1].start) && asOfP - lastSub.day <= SUB_LIVE
@@ -755,7 +755,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/11-6';
+const APP_VER = '12/11-7';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2022,7 +2022,7 @@ function openPatient(id, keep) {
   state.openId = id;
   const t = p.tk;
   let tline = '回数券なし';
-  if (p.sub) tline = `サブスク 月${p.sub.N}プラン（${md(p.sub.start)}から・最後の入金 ${md(p.sub.lastPay)}）。今月は${p.sub.used}回来院、あと${p.sub.left}回。来院の目安は${p.target - p.last.day}日ごと${t && t.known ? `。前は${t.type}（回数券）` : ''}`;
+  if (p.sub) tline = `サブスク 月${p.sub.N}プラン（${md(p.sub.start)}から・最後の会計 ${md(p.sub.lastPay)}）。今月は${p.sub.used}回来院、あと${p.sub.left}回。来院の目安は${p.target - p.last.day}日ごと${t && t.known ? `。前は${t.type}（回数券）` : ''}`;
   else if (t) {
     tline = done(p) ? `${t.type}（${t.N}回券、${t.known ? md(t.start) + '購入' : '購入日はデータより前'}）は終了`
       : p.used !== null ? `${t.type}（${t.N}回券、${md(t.start)}購入${t.renewal ? '・更新' : ''}）${p.used}回使用、残り${p.remaining}回`
@@ -2316,7 +2316,7 @@ function wkStats(who, from, to) {
   return { total, newSales, newCount: E.news.filter(inR).length, end: E.ends.filter(inR).length, upd: u.length, updSales: u.reduce((a, x) => a + x.price, 0),
     goods: s.filter(x => x.goods).length, subs: wkMembersAt(who, to) };
 }
-/* その日の時点でサブスクに加入中の人数（最後の入金から40日以内） */
+/* その日の時点でサブスクに加入中の人数（最後の会計から62日以内） */
 function wkMembersAt(who, day) {
   const E = wkEvents(); let n = 0;
   for (const [cid, l] of E.subs) {
@@ -2379,7 +2379,7 @@ function viewWeekly() {
     <li>新規売上：初めての来院（新規）から30日以内の会計。新規数：初めて来院した人の数。新規LTV＝新規売上÷新規数（その週の分）。</li>
     <li>既存売上＝総売上−新規売上。更新数：新規以外の人が回数券を買った数と、サブスクに切り替えた数（同じ日の分割は1人）。更新LTV＝その入金÷更新数。</li>
     <li>終了数：回数券を使い切った（または「回数券更新」で終えた）人の数で、最後の1回の担当者に入れています。</li>
-    <li>物販本数：物販の明細の数。会員数：週の最後の日の時点でサブスクに加入している人の数（最後の入金から40日以内）。担当は、その人の最後の来院の担当者です。回数券などからサブスクに切り替えた人は、最初の入金の日に「更新」にも数えます。</li>
+    <li>物販本数：物販の明細の数。会員数：週の最後の日の時点でサブスクに加入している人の数（最後のサブスクの会計から62日以内。毎月25日の引き落としを来院時にまとめて会計するため、余裕をみています）。サブスクの売上は、会計した日の週に入ります。担当は、その人の最後の来院の担当者です。回数券などからサブスクに切り替えた人は、最初の入金の日に「更新」にも数えます。</li>
   </ul></details>`;
   return h;
 }

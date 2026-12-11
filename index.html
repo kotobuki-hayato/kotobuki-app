@@ -739,7 +739,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/11-2';
+const APP_VER = '12/11-3';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -823,7 +823,12 @@ const roleLabel = m => (m.role === 'am' && m.team && m.team !== DIRECT ? 'FCオ�
 /* ---- この端末での一時保存 ----
    2回目からは同じデータを取り直さずに済むよう、来院の記録をブラウザに置いておく。患者さんの氏名は置かず、毎回取りにいく。ログアウトすると消す。 */
 const IDB = 'kotobuki-cache';
+let idbDead = false; // Safariでブラウザの保存場所が固まることがある。そのときは一時保存を使わずに進む
 function idbOpen() {
+  if (idbDead) return Promise.reject(new Error('idb'));
+  return Promise.race([idbOpen0(), new Promise((_, rej) => setTimeout(() => { idbDead = true; rej(new Error('idb timeout')); }, 4000))]);
+}
+function idbOpen0() {
   return new Promise((res, rej) => {
     try { const r = indexedDB.open(IDB, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); }
     catch (e) { rej(e); }

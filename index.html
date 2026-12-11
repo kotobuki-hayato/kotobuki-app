@@ -475,6 +475,8 @@ const RE_USE = /回数券\s*(消化|更新)\s*([A-Za-z]*)\s*(\d+)/;
 const RE_BUY = /([A-Za-z]*)\s*(\d+)\s*回(?:数券|券|数)/; // 「S10回券」のほか、分割払いの「S10回数券」も購入の行として読む
 const RE_USE3 = /^\s*([A-Za-z]+)\s*(\d+)\s*回券/;        // 施術メニューとして登録された「R3回券」は、その回数券の1回分
 const RE_HALF = /0\.5\s*回分/;
+const RE_SUB = /サブスク.*?月\s*(\d+)\s*(?:回)?プラン/;
+const SUB_LIVE = 40; // 最後のサブスクの入金からこの日数までは「加入中」とみなす（毎月の入金）
 
 const DEFAULT_PRICES = { S5: 37500, S10: 70000, S15: 100000, S20: 120000, R5: 70000, R10: 130000, R15: 180000, R30: 300000 };
 const DEFAULT_SETTINGS = { b1: 6, d1: 7, b2: 12, d2: 14, d3: 28, renewDays: 14, tol: 3, soon: 3, awayDays: 60, alertDays: 30, startDay: '', renewRate: 60, prices: DEFAULT_PRICES };
@@ -551,7 +553,7 @@ function buildModel(data, settings, asOf, pace, asOfByStore) {
       if (!valid.length) { cancels.push(d); continue; }
       if (d > asOfP) { futures.push(d); continue; }
       const names = [], buys = []; let buyAmt = 0, buyAmtKnown = true;
-      let use = null, uses = 0, useW = 0, renewItem = false, staff = valid[0].staff;
+      let use = null, uses = 0, useW = 0, renewItem = false, staff = valid[0].staff, subN = 0;
       for (const r of valid) {
         for (const a of acctByRes.get(r.id) || []) {
           for (const it of itemsByAcct.get(a) || []) {
@@ -564,6 +566,8 @@ function buildModel(data, settings, asOf, pace, asOfByStore) {
               use = isMenu ? { type: mu[1].toUpperCase() + mu[2], N: +mu[2] } : { type: mu[2].toUpperCase() + mu[3], N: +mu[3] };
               if (!isMenu && mu[1] === '更新') renewItem = true;
               staff = r.staff;
+            } else if (it.kind === '2' && RE_SUB.test(nm)) {
+              subN = +nm.match(RE_SUB)[1]; // サブスク「月Nプラン」の入金
             } else if (it.kind === '2') {
               const mb = nm.match(RE_BUY);
               if (mb) { buys.push({ type: mb[1] ? mb[1].toUpperCase() + mb[2] : mb[2] + '回券', N: +mb[2], generic: !mb[1] }); if (it.price === null || it.price === undefined) buyAmtKnown = false; else buyAmt += it.price; }
@@ -571,7 +575,7 @@ function buildModel(data, settings, asOf, pace, asOfByStore) {
           }
         }
       }
-      visits.push({ day: d, staff, names, use, uses, useW, renewItem, buys, isNew: valid.some(r => r.isNew), store: valid[0].store, booked: valid.some(r => r.next !== null && r.next > 0), buyAmt: buyAmtKnown ? buyAmt : null });
+      visits.push({ day: d, staff, names, use, uses, useW, renewItem, buys, isNew: valid.some(r => r.isNew), store: valid[0].store, booked: valid.some(r => r.next !== null && r.next > 0), buyAmt: buyAmtKnown ? buyAmt : null, subN });
     }
 
     /* 回数券の流れを組み立てる */
@@ -638,16 +642,21 @@ function buildModel(data, settings, asOf, pace, asOfByStore) {
     if (booking) cancelledNext = null;
     if (!booking && !cancelledNext && last) { const later = cancels.filter(d => d > last.day); if (later.length) cancelledNext = later[later.length - 1]; } // 前回の来院より後のキャンセルは、あとから読み込んだ分も拾う
 
+    /* サブスク：最後の入金が回数券の購入より新しく、40日以内なら加入中。来院の目安は 30÷月の回数 日ごと */
+    const subPays = visits.filter(v => v.subN);
+    const lastSub = subPays.length ? subPays[subPays.length - 1] : null;
+    const sub = lastSub && (!tickets.length || tickets[tickets.length - 1].start === null || lastSub.day >= tickets[tickets.length - 1].start) && asOfP - lastSub.day <= SUB_LIVE
+      ? { N: lastSub.subN, start: subPays[0].day, lastPay: lastSub.day, pays: subPays.length } : null;
     const visitDays = visits.map(v => v.day);
     const gaps = []; for (let i = 1; i < visitDays.length; i++) gaps.push(visitDays[i] - visitDays[i - 1]);
 
     const p = {
       id: cid, asOf: asOfP, name: (data.cust.get(cid) || {}).name || '', staff: last ? last.staff : (lastValid.staff || '担当なし'),
       store: home, visits, cancels, futures, tickets, tk, last, booking, cancelledNext, gaps,
-      isTicket: !!tk, isNew: visits.some(v => v.isNew),
+      isTicket: !!tk && !sub, sub, isNew: visits.some(v => v.isNew),
       used: null, seen: 0, remaining: null, target: null, limit: null, overdue: null, plan: [], endDay: null,
       status: 'none', renewSoon: false,
-      tracked: tickets.some(t => t.known && (spStart === null || t.start >= spStart)) || (spAll && !!tk), pace: null, was: null, st: sp,
+      tracked: !!sub || tickets.some(t => t.known && (spStart === null || t.start >= spStart)) || (spAll && !!tk), pace: null, was: null, st: sp,
     };
     /* この患者さんの来院ペース：個別に選んだもの → 更新の回数券は更新前の実績 → 初めての回数券は段階ペース */
     const manual = Number(pace[cid]) > 0 ? Number(pace[cid]) : null;
@@ -656,7 +665,13 @@ function buildModel(data, settings, asOf, pace, asOfByStore) {
     const ivl = n => manual || (auto ? auto.days : stagedInterval(n, sp));
     if (tk) p.pace = { manual, auto, mode: manual ? 'manual' : (auto ? 'auto' : 'staged') };
 
-    if (last) {
+    if (last && sub) {
+      const mStart = toDay(dayISO(asOfP).slice(0, 8) + '01');
+      sub.used = visits.filter(v => v.day >= mStart && v.day <= asOfP).length; sub.left = Math.max(0, sub.N - sub.used); // 今月の来院とあと何回
+      p.target = last.day + (manual || Math.max(3, Math.round(30 / sub.N))); p.limit = p.target + sp.tol; p.overdue = asOfP - p.target;
+      p.status = booking ? (booking.day > p.limit ? 'late' : 'ok') : (cancelledNext ? 'cancelled' : 'nobook');
+      p.pace = { manual, auto: null, mode: manual ? 'manual' : 'sub' };
+    } else if (last) {
       const active = tk && !tk.ended;
       if (tk) { p.seen = tk.uses.length; if (tk.known) { p.used = tk.usedSum; p.remaining = Math.max(0, tk.N - p.used); } }
       const base = last.day;
@@ -740,7 +755,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/11-5';
+const APP_VER = '12/11-6';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -1315,6 +1330,7 @@ const BY_LAST = ['ended', 'cancelled', 'nobook']; // 予約がない人は、最
 const sorter = (a, b) => (SEVERITY[a.status] - SEVERITY[b.status]) || (a.status === 'away' ? b.last.day - a.last.day : 0) || (BY_LAST.includes(a.status) ? a.last.day - b.last.day : 0) || ((b.overdue || 0) - (a.overdue || 0)) || (a.last.day - b.last.day);
 
 function ticketText(p) {
+  if (p.sub) return `サブスク 月${p.sub.N} 今月${p.sub.used}/${p.sub.N}回`;
   const t = p.tk;
   if (!t) return p.isNew ? '新規・回数券なし' : '回数券なし';
   if (done(p)) return t.type + ' 終了';
@@ -1329,7 +1345,7 @@ function detail(p) {
     case 'cancelled': return `${md(p.cancelledNext)} の予約をキャンセル。最後の来院から${since}日`;
     case 'nobook':
       if (since === 0) return `${md(p.last.day)} に来院。次の予約がまだ入っていません`;
-      if (!p.tk || p.target === null) return `最後の来院から${since}日`;
+      if ((!p.tk && !p.sub) || p.target === null) return `最後の来院から${since}日`;
       if (p.target - p.last.day <= 0) return `最後の来院から${since}日`;
       return `最後の来院から${since}日（目安は${p.target - p.last.day}日ごと）`;
     case 'late': return p.target !== null ? `${bk}。目安日 ${md(p.target)} より${b.day - p.target}日先` : `${bk}。前回から${b.day - p.last.day}日空きます`;
@@ -2006,7 +2022,8 @@ function openPatient(id, keep) {
   state.openId = id;
   const t = p.tk;
   let tline = '回数券なし';
-  if (t) {
+  if (p.sub) tline = `サブスク 月${p.sub.N}プラン（${md(p.sub.start)}から・最後の入金 ${md(p.sub.lastPay)}）。今月は${p.sub.used}回来院、あと${p.sub.left}回。来院の目安は${p.target - p.last.day}日ごと${t && t.known ? `。前は${t.type}（回数券）` : ''}`;
+  else if (t) {
     tline = done(p) ? `${t.type}（${t.N}回券、${t.known ? md(t.start) + '購入' : '購入日はデータより前'}）は終了`
       : p.used !== null ? `${t.type}（${t.N}回券、${md(t.start)}購入${t.renewal ? '・更新' : ''}）${p.used}回使用、残り${p.remaining}回`
         : `${t.type}（${t.N}回券）購入日がデータより前のため、残り回数は不明`;
@@ -2038,7 +2055,7 @@ function openPatient(id, keep) {
   else plan = '<p class="note">回数券の記録がありません。</p>';
 
   let paceHTML = '';
-  if (t && p.pace && !done(p)) {
+  if (t && p.pace && !done(p) && !p.sub) {
     const st = pSet(p), cur = p.pace.manual || 0, lock = state.canWrite ? '' : ' disabled';
     const src = p.pace.auto && p.pace.auto.own ? 'これまで' : '更新前';
     const autoTxt = p.pace.auto ? (p.pace.auto.from !== null ? `${src}の間隔（約${p.pace.auto.from}日）から、${p.pace.auto.days}日ごと` : `${src}の記録が少ないため、${p.pace.auto.days}日ごと`)
@@ -2274,24 +2291,39 @@ function wkEvents() {
   if (wkMemo && wkMemo.model === model) return wkMemo;
   const acct = new Map(); for (const p of data.pay.values()) { const r = data.res.get(p.res); if (r && !r.deleted) acct.set(p.id, r); }
   const first = new Map(); for (const r of data.res.values()) { if (r.deleted || !r.cust || r.day > model.asOf) continue; const f = first.get(r.cust); if (!f || r.day < f.day || (r.day === f.day && r.isNew)) first.set(r.cust, r); }
-  const sales = [], upd = new Map();
+  const sales = [], upd = new Map(), subs = new Map();
   for (const i of data.items.values()) {
     const r = acct.get(i.acct); if (!r) continue;
     const f = first.get(r.cust), isNew = !!(f && f.isNew && r.day >= f.day && r.day <= f.day + 30), who = personOf(r.staff), price = i.price || 0;
-    sales.push({ day: r.day, who, price, isNew, goods: i.kind === '3', sub: /サブスク/.test(i.name) ? r.cust : '' });
+    sales.push({ day: r.day, who, price, isNew, goods: i.kind === '3' });
+    if (i.kind === '2' && RE_SUB.test(i.name.normalize('NFKC'))) { if (!subs.has(r.cust)) subs.set(r.cust, []); subs.get(r.cust).push({ day: r.day, who, price, isNew }); }
     if (!isNew && isBuyItem(i)) { const k = r.cust + '|' + r.day, u = upd.get(k) || { day: r.day, who, price: 0 }; u.price += price; upd.set(k, u); } // 新規以外の回数券の購入＝更新（分割払いの2回目以降も入金として入る）
   }
+  /* 回数券などからサブスクに切り替えた人（新規以外の最初のサブスクの入金）も「更新」に数える */
+  for (const [cid, l] of subs) { l.sort((a, b) => a.day - b.day); const f0 = l[0]; if (f0.isNew) continue; const k = cid + '|' + f0.day, u = upd.get(k) || { day: f0.day, who: f0.who, price: 0 }; if (!upd.has(k)) u.price = l.filter(x => x.day === f0.day).reduce((a, x) => a + x.price, 0); upd.set(k, u); }
+  /* 加入中の会員：サブスクの入金のある人の来院（担当は、その時点の最後の来院の担当者） */
+  const subVisits = new Map(); for (const r of data.res.values()) if (!r.deleted && subs.has(r.cust)) { if (!subVisits.has(r.cust)) subVisits.set(r.cust, []); subVisits.get(r.cust).push(r); }
+  for (const l of subVisits.values()) l.sort((a, b) => a.day - b.day);
   const news = [...first.values()].filter(r => r.isNew).map(r => ({ day: r.day, who: personOf(r.staff) }));
   const ends = [];
   for (const p of model.patients) for (const t of p.tickets) if (t.ended && t.endDay !== null) { const v = p.visits.find(x => x.day === t.endDay); ends.push({ day: t.endDay, who: personOf(v ? v.staff : p.staff) }); }
-  return (wkMemo = { model, sales, news, ends, upds: [...upd.values()] });
+  return (wkMemo = { model, sales, news, ends, upds: [...upd.values()], subs, subVisits });
 }
 function wkStats(who, from, to) {
   const E = wkEvents(), inR = x => x.who === who && x.day >= from && x.day <= to;
   const s = E.sales.filter(inR), u = E.upds.filter(inR);
   const total = s.reduce((a, x) => a + x.price, 0), newSales = s.filter(x => x.isNew).reduce((a, x) => a + x.price, 0);
   return { total, newSales, newCount: E.news.filter(inR).length, end: E.ends.filter(inR).length, upd: u.length, updSales: u.reduce((a, x) => a + x.price, 0),
-    goods: s.filter(x => x.goods).length, subs: new Set(s.filter(x => x.sub).map(x => x.sub)).size };
+    goods: s.filter(x => x.goods).length, subs: wkMembersAt(who, to) };
+}
+/* その日の時点でサブスクに加入中の人数（最後の入金から40日以内） */
+function wkMembersAt(who, day) {
+  const E = wkEvents(); let n = 0;
+  for (const [cid, l] of E.subs) {
+    const lp = l.filter(x => x.day <= day).pop(); if (!lp || day - lp.day > SUB_LIVE) continue;
+    const v = (E.subVisits.get(cid) || []).filter(r => r.day <= day).pop(); if ((v ? personOf(v.staff) : lp.who) === who) n++;
+  }
+  return n;
 }
 const wkGoalOf = (ym, who) => Number(((state.wkGoals || {})[ym] || {})[who]) || 0;
 /* 週の目標：月の目標×週の日数÷月の日数。前の週までに足りない分があれば、残りの日数で割って上乗せする（前倒しで達成していても下げない） */
@@ -2314,7 +2346,7 @@ function viewWeekly() {
   const diffTxt = (t, p) => `<span class="${t >= p ? 'wkup' : 'wkdn'}">${t >= p ? '↑' : '↓'} ${yen(Math.abs(t - p))}</span>`;
   const ltv = (s, c) => (c ? yen(s / c) : '—');
   const bar = r => `<div class="wkbar"><i style="width:${Math.min(r || 0, 100)}%${r >= 100 ? ';background:var(--yamabuki)' : ''}"></i></div>`;
-  const rows = x => [['新規売上', yen(x.newSales)], ['新規数', x.newCount + '人'], ['新規LTV', ltv(x.newSales, x.newCount)], ['既存売上', yen(x.total - x.newSales)], ['終了数', x.end + '人'], ['更新数', x.upd + '人'], ['更新LTV', ltv(x.updSales, x.upd)], ['物販本数', x.goods + '本'], ['会員数（サブスク）', x.subs + '人']];
+  const rows = x => [['新規売上', yen(x.newSales)], ['新規数', x.newCount + '人'], ['新規LTV', ltv(x.newSales, x.newCount)], ['既存売上', yen(x.total - x.newSales)], ['終了数', x.end + '人'], ['更新数', x.upd + '人'], ['更新LTV', ltv(x.updSales, x.upd)], ['物販本数', x.goods + '本'], ['会員数（サブスク加入中）', x.subs + '人']];
   const ms = T.members.map(m => { const s = wkStats(m, w.from, w.to), g = wkGoal(m, w), p = wkStats(m, pw.from, pw.to).total; return Object.assign({ name: m, leader: T.members[0] === m, g, prev: p, r: rate(s.total, g.goal) }, s); });
   const sum = k => ms.reduce((a, m) => a + m[k], 0);
   const tot = { total: sum('total'), newSales: sum('newSales'), newCount: sum('newCount'), end: sum('end'), upd: sum('upd'), updSales: sum('updSales'), goods: sum('goods'), subs: sum('subs'), prev: sum('prev') };
@@ -2345,9 +2377,9 @@ function viewWeekly() {
   <details class="card"><summary><b>数え方</b></summary><ul class="hint">
     <li>売上は、会計の明細（割引を引いた額）を、その予約の担当者に入れています。院は問いません。</li>
     <li>新規売上：初めての来院（新規）から30日以内の会計。新規数：初めて来院した人の数。新規LTV＝新規売上÷新規数（その週の分）。</li>
-    <li>既存売上＝総売上−新規売上。更新数：新規以外の人が回数券を買った数（同じ日の分割は1人）。更新LTV＝その入金÷更新数。</li>
+    <li>既存売上＝総売上−新規売上。更新数：新規以外の人が回数券を買った数と、サブスクに切り替えた数（同じ日の分割は1人）。更新LTV＝その入金÷更新数。</li>
     <li>終了数：回数券を使い切った（または「回数券更新」で終えた）人の数で、最後の1回の担当者に入れています。</li>
-    <li>物販本数：物販の明細の数。会員数：その週にサブスクの入金があった人の数（加入している全員の数ではありません）。</li>
+    <li>物販本数：物販の明細の数。会員数：週の最後の日の時点でサブスクに加入している人の数（最後の入金から40日以内）。担当は、その人の最後の来院の担当者です。回数券などからサブスクに切り替えた人は、最初の入金の日に「更新」にも数えます。</li>
   </ul></details>`;
   return h;
 }

@@ -306,6 +306,22 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .addbox{margin:12px 0 4px} .addbox label{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap} .addbox input{flex:1;max-width:320px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:38px;font-size:15px;color:var(--ink)}
 #addres{display:grid;gap:2px;margin-top:6px;max-width:640px} .addhit{text-align:left;background:none;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:13px} .addhit:hover{background:var(--sunken)} .addhit small{color:var(--sub)}
 .outbox{margin-top:10px;font-size:13px} .outbox summary{cursor:pointer;color:var(--sub)}
+.tabx{font-size:10px;margin-left:4px;color:var(--yamabuki)}
+.wkhero{background:#1F2F4A;color:#fff;border-radius:16px;padding:20px 22px;margin:0 0 14px} .wkhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px} .wkhead small{font-size:12px;opacity:.8} .wkhead>div>b{display:block;font-size:46px;line-height:1.1;font-weight:800} .wkhead>div>b span{font-size:20px;margin-left:2px}
+.wkhead dl{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0} .wkhead dt{font-size:12px;opacity:.8} .wkhead dd{margin:0;font-size:18px;font-weight:700}
+.wkhero .wkbar{background:rgba(255,255,255,.2);margin:14px 0} .wkhero .wkbar i{background:#8FB3E8}
+.wktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px} .wktiles>div{background:rgba(255,255,255,.08);border-radius:10px;padding:8px 10px} .wktiles small{display:block;font-size:11px;opacity:.8} .wktiles b{font-size:16px}
+.wkhero .wkup{color:#9fd3a8} .wkhero .wkdn{color:#f2b8a8} .wkhero .wkok{color:#f5d27a}
+.wkbar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin:6px 0 10px} .wkbar i{display:block;height:100%;background:var(--ai);border-radius:999px}
+.wkgoal .wkform{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end} .wkform label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700} .wkform select,.wkform input{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)} .wkform input{width:170px}
+.wkhd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:18px 0 8px} .wkhd h2{margin:0;font-size:18px} .wkhd small{color:var(--sub)}
+.wkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;align-items:start}
+.wkm{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px} .wkm summary{list-style:none;cursor:pointer} .wkm summary::-webkit-details-marker{display:none}
+.wkt{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .wkt b{font-size:16px} .wkrk{width:26px;height:26px;border-radius:999px;background:var(--ai-weak);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700} .wkstar{color:var(--yamabuki);font-size:18px} .wkd{margin-left:auto;font-size:12px;color:var(--sub)}
+.wkup{color:var(--tokiwa);font-weight:700} .wkdn{color:var(--sub);font-weight:700} .wkok{color:var(--tokiwa);font-weight:700}
+.wkr{margin:8px 0 0;font-size:32px;font-weight:800;line-height:1} .wkr span{font-size:15px;margin-left:2px} .wkr small{font-size:14px;color:var(--sub);font-weight:400}
+.wk4{display:grid;grid-template-columns:1fr 1fr;gap:6px} .wk4>div{background:var(--bg);border-radius:10px;padding:7px 9px} .wk4 small{display:block;font-size:11px;color:var(--sub)} .wk4 b{font-size:15px} .wk4 em{font-style:normal;color:var(--yamabuki);font-weight:700}
+.wkrows{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line)} .wkrows>div{display:flex;justify-content:space-between;font-size:13px} .wkrows dt{color:var(--sub)} .wkrows dd{margin:0;font-weight:700}
 .vsw{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px} .vsw>span{font-size:12px;color:var(--sub);margin-right:2px} .vsw small{font-size:10px;margin-left:4px;color:var(--yamabuki)} i.ldr{font-style:normal;font-size:10px;color:var(--yamabuki);margin-left:4px} .ownsel{display:block;margin-top:6px;font-size:12px;color:var(--sub)} .ownsel select{font:inherit;margin-left:4px}
 .ctmonths{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px} .lk.ctn{font-variant-numeric:tabular-nums} .ctres{display:block;font-weight:700;color:var(--sub)} .ctres.back{color:var(--tokiwa)} .ctres.no{color:var(--shu)}
 .cth{font-size:14px;margin:16px 0 4px;color:var(--sub);font-weight:700}
@@ -358,6 +374,7 @@ details.mig{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;fo
     <button role="tab" data-tab="csv" id="tabCsv">CSVを入れる</button>
     <button role="tab" data-tab="mem" id="tabMem" hidden>メンバー</button>
     <button role="tab" data-tab="ana" id="tabAna" hidden>分析</button>
+    <button role="tab" data-tab="wk" id="tabWk" hidden>週報<small class="tabx">試験中</small></button>
     <button role="tab" data-tab="set">設定</button>
   </nav>
   <main id="view"></main>
@@ -722,7 +739,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/11-1';
+const APP_VER = '12/11-2';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -736,7 +753,7 @@ const ymd = n => { const d = dayToDate(n); return `${d.getUTCFullYear()}/${d.get
 let data = emptyData(), model;
 const state = { view: (() => { try { return localStorage.getItem('raiin-view') || 'area'; } catch (e) { return 'area'; } })(), team: '', teams: { list: [], alias: {}, own: {} }, tab: 'follow', staff: '', store: '', area: '', areas: [], asOfByStore: {}, single: '', storeList: [], calMode: 'attn', open: {}, month: null, asOf: todayDay(),
   settings: Object.assign({}, DEFAULT_SETTINGS), pace: {}, loadMsg: '', openId: null,
-  me: null, members: [], memEdit: null, areasAll: [], gate: 'loading', loadTotal: 0, loadDone: 0, dbState: 'loading', loadProg: '', contacts: {}, renewCall: {}, hidden: {}, plans: {}, onlyNew: {}, isOwner: false, canAdmin: true, canWrite: true, metaVersion: null, partIds: [], savedAt: null, saving: false, note: '' };
+  me: null, members: [], memEdit: null, areasAll: [], gate: 'loading', loadTotal: 0, loadDone: 0, dbState: 'loading', loadProg: '', contacts: {}, renewCall: {}, hidden: {}, plans: {}, onlyNew: {}, isOwner: false, canAdmin: true, canWrite: true, metaVersion: null, partIds: [], savedAt: null, saving: false, note: '', wk: null, wkGoals: {}, wkWho: '' };
 
 /* ---- LINE・手紙の記録 ----
    院ごとに1つの文書（contacts/s-xxxx）に、{ p: { 顧客ID: [{d:'YYYY-MM-DD', m:'line'|'letter'}] } } で残す */
@@ -993,6 +1010,7 @@ async function startData() {
   state.dbState = 'loading'; rebuild();
   unsubs.push(FB.watchList('fcset', list => { const m = {}; for (const x of list) m[x.id] = x.data || {}; state.fcSet = m; rebuild(); }, () => {}));
   unsubs.push(FB.watch('config/settings', (x, pending) => { if (pending) return; state.settings = Object.assign({}, DEFAULT_SETTINGS, x || {}); rebuild(); }, () => {}));
+  unsubs.push(FB.watch('config/weekly', (x, pending) => { if (pending) return; state.wkGoals = (x && x.goals) || {}; if (state.tab === 'wk') render(); }, () => {}));
   unsubs.push(FB.watch('config/teams', (x, pending) => { if (pending) return; setTeams(x); rebuild(); }, () => {}));
   unsubs.push(FB.watch('config/areas', (x, pending) => {
     if (pending) return;
@@ -1316,6 +1334,7 @@ function detail(p) {
 
 /* ---- 上部 ---- */
 function renderViewSw() {
+  const tw = $('#tabWk'); if (tw) { tw.hidden = !canWk(); if (!canWk() && state.tab === 'wk') state.tab = 'follow'; }
   const v = $('#viewSw'), on = isAdmin() && state.teams.list.length > 0; v.hidden = !on;
   v.innerHTML = on ? `<span>見かた</span><button class="chip" data-view="area" aria-pressed="${!teamMode()}">エリア・院</button><button class="chip" data-view="team" aria-pressed="${teamMode()}">チーム<small>試験中</small></button>` : '';
 }
@@ -2224,6 +2243,106 @@ function viewAna() {
   }
   return h;
 }
+/* ===== 週報（チーム西山）。いまは管理者だけ。数字はCSVから、月の目標だけ手で入れる =====
+   目標は config/weekly に { goals: { 'YYYY-MM': { メンバー名: 金額 } } } で残す */
+function wkTeam() {
+  const L = state.teams.list, me = nameKey(state.me && state.me.name);
+  return L.find(t => me && t.members.some(m => nameKey(m) === me)) || L.find(t => t.name.includes('西山')) || null;
+}
+const canWk = () => isAdmin() && !!wkTeam();
+const ymOfDay = d => dayISO(d).slice(0, 7);
+const ymDays = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
+const prevYm = ym => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 2, 1)); return d.toISOString().slice(0, 7); };
+/* 週の区切り：1〜7日／8〜14日／15〜21日／22〜28日／29日〜月末 */
+function wkRanges(ym) {
+  const f = toDay(ym + '-01'), n = ymDays(ym), out = [];
+  for (let s = 1; s <= n; s += 7) { const e = s === 29 ? n : Math.min(s + 6, n); out.push({ no: out.length + 1, ym, from: f + s - 1, to: f + e - 1, days: e - s + 1 }); if (e === n) break; }
+  return out;
+}
+const wkOfDay = d => wkRanges(ymOfDay(d)).find(w => d >= w.from && d <= w.to);
+const wkPrev = w => { const L = wkRanges(w.ym); return w.no > 1 ? L[w.no - 2] : wkRanges(prevYm(w.ym)).slice(-1)[0]; };
+let wkMemo = null;
+/* CSVから、週報に使う出来事を1回だけ組み立てる（売上・新規・終了・更新） */
+function wkEvents() {
+  if (wkMemo && wkMemo.model === model) return wkMemo;
+  const acct = new Map(); for (const p of data.pay.values()) { const r = data.res.get(p.res); if (r && !r.deleted) acct.set(p.id, r); }
+  const first = new Map(); for (const r of data.res.values()) { if (r.deleted || !r.cust || r.day > model.asOf) continue; const f = first.get(r.cust); if (!f || r.day < f.day || (r.day === f.day && r.isNew)) first.set(r.cust, r); }
+  const sales = [], upd = new Map();
+  for (const i of data.items.values()) {
+    const r = acct.get(i.acct); if (!r) continue;
+    const f = first.get(r.cust), isNew = !!(f && f.isNew && r.day >= f.day && r.day <= f.day + 30), who = personOf(r.staff), price = i.price || 0;
+    sales.push({ day: r.day, who, price, isNew, goods: i.kind === '3', sub: /サブスク/.test(i.name) ? r.cust : '' });
+    if (!isNew && isBuyItem(i)) { const k = r.cust + '|' + r.day, u = upd.get(k) || { day: r.day, who, price: 0 }; u.price += price; upd.set(k, u); } // 新規以外の回数券の購入＝更新（分割払いの2回目以降も入金として入る）
+  }
+  const news = [...first.values()].filter(r => r.isNew).map(r => ({ day: r.day, who: personOf(r.staff) }));
+  const ends = [];
+  for (const p of model.patients) for (const t of p.tickets) if (t.ended && t.endDay !== null) { const v = p.visits.find(x => x.day === t.endDay); ends.push({ day: t.endDay, who: personOf(v ? v.staff : p.staff) }); }
+  return (wkMemo = { model, sales, news, ends, upds: [...upd.values()] });
+}
+function wkStats(who, from, to) {
+  const E = wkEvents(), inR = x => x.who === who && x.day >= from && x.day <= to;
+  const s = E.sales.filter(inR), u = E.upds.filter(inR);
+  const total = s.reduce((a, x) => a + x.price, 0), newSales = s.filter(x => x.isNew).reduce((a, x) => a + x.price, 0);
+  return { total, newSales, newCount: E.news.filter(inR).length, end: E.ends.filter(inR).length, upd: u.length, updSales: u.reduce((a, x) => a + x.price, 0),
+    goods: s.filter(x => x.goods).length, subs: new Set(s.filter(x => x.sub).map(x => x.sub)).size };
+}
+const wkGoalOf = (ym, who) => Number(((state.wkGoals || {})[ym] || {})[who]) || 0;
+/* 週の目標：月の目標×週の日数÷月の日数。前の週までに足りない分があれば、残りの日数で割って上乗せする（前倒しで達成していても下げない） */
+function wkGoal(who, w) {
+  const G = wkGoalOf(w.ym, who); if (!G) return { goal: 0, base: 0, extra: 0, month: 0 };
+  const f = toDay(w.ym + '-01'), n = ymDays(w.ym), base = G * w.days / n;
+  const before = w.from > f ? wkStats(who, f, w.from - 1).total : 0, remain = n - (w.from - f);
+  const need = Math.max(0, G - before) * w.days / remain, goal = Math.round(Math.max(base, need));
+  return { goal, base: Math.round(base), extra: Math.max(0, goal - Math.round(base)), month: G };
+}
+function viewWeekly() {
+  const T = wkTeam(); if (!isAdmin() || !T) return '<p class="guide">この画面は、いまは管理者だけが見られます。</p>';
+  const ao = Object.values(state.asOfByStore || {}).filter(Number.isFinite), dataTo = ao.length ? Math.max(...ao) : model.asOf || todayDay(), today = Math.min(todayDay(), dataTo); // 最初は、CSVのデータがある最後の日の週を出す
+  if (!state.wk) { const w = wkOfDay(today); state.wk = { ym: w.ym, no: w.no, open: '' }; }
+  const W = wkRanges(state.wk.ym), w = W.find(x => x.no === state.wk.no) || W[0], pw = wkPrev(w);
+  const months = [...new Set([ymOfDay(today), ...[...data.res.values()].filter(r => !r.deleted && r.day <= today).map(r => ymOfDay(r.day))])].sort().reverse().slice(0, 12);
+  const rate = (a, b) => (b ? Math.round(a / b * 100) : null);
+  const gapTxt = (t, g) => (!g ? '—' : t >= g ? `<span class="wkok">+${yen(t - g)} 達成</span>` : 'あと ' + yen(g - t));
+  const diffTxt = (t, p) => `<span class="${t >= p ? 'wkup' : 'wkdn'}">${t >= p ? '↑' : '↓'} ${yen(Math.abs(t - p))}</span>`;
+  const ltv = (s, c) => (c ? yen(s / c) : '—');
+  const bar = r => `<div class="wkbar"><i style="width:${Math.min(r || 0, 100)}%${r >= 100 ? ';background:var(--yamabuki)' : ''}"></i></div>`;
+  const rows = x => [['新規売上', yen(x.newSales)], ['新規数', x.newCount + '人'], ['新規LTV', ltv(x.newSales, x.newCount)], ['既存売上', yen(x.total - x.newSales)], ['終了数', x.end + '人'], ['更新数', x.upd + '人'], ['更新LTV', ltv(x.updSales, x.upd)], ['物販本数', x.goods + '本'], ['会員数（サブスク）', x.subs + '人']];
+  const ms = T.members.map(m => { const s = wkStats(m, w.from, w.to), g = wkGoal(m, w), p = wkStats(m, pw.from, pw.to).total; return Object.assign({ name: m, leader: T.members[0] === m, g, prev: p, r: rate(s.total, g.goal) }, s); });
+  const sum = k => ms.reduce((a, m) => a + m[k], 0);
+  const tot = { total: sum('total'), newSales: sum('newSales'), newCount: sum('newCount'), end: sum('end'), upd: sum('upd'), updSales: sum('updSales'), goods: sum('goods'), subs: sum('subs'), prev: sum('prev') };
+  const tg = ms.reduce((a, m) => a + m.g.goal, 0), tm = ms.reduce((a, m) => a + m.g.month, 0), tr = rate(tot.total, tg);
+  const order = ms.slice().sort((a, b) => (a.r === null) - (b.r === null) || (b.r || 0) - (a.r || 0) || b.total - a.total); // 目標が未入力の人は最後
+  const partial = today >= w.from && today <= w.to, future = w.from > today;
+  const noMatch = T.members.filter(m => !E_hasStaff(m));
+  let h = `<p class="guide">${esc(T.name)}の週報です（試験中・いまは管理者だけに見えます）。院をまたいで、メンバーが担当した予約の会計で数えています。上の院やエリアの切り替えには関係ありません。</p>
+  <div class="anactl"><div class="chips">${W.map(x => `<button class="chip" data-wkno="${x.no}" aria-pressed="${x.no === w.no}">第${x.no}週 <small>${md(x.from)}〜${md(x.to)}</small></button>`).join('')}</div>
+    <select class="anamon on" data-wkym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === w.ym ? ' selected' : ''}>${anaYmLabel(k)}</option>`).join('')}</select></div>
+  ${future ? '<p class="warnline">まだ始まっていない週です。</p>' : partial ? `<p class="hint">この週は途中です（CSVのデータは ${md(dataTo)} まで）。</p>` : ''}
+  <section class="wkhero"><div class="wkhead"><div><small>チーム合計　目標達成率</small><b>${tr === null ? '—' : tr}<span>${tr === null ? '' : '%'}</span></b></div>
+    <dl><div><dt>月の目標</dt><dd>${tm ? yen(tm) : '未入力'}</dd></div><div><dt>この週の目標（${w.days}日分）</dt><dd>${tg ? yen(tg) : '—'}</dd></div><div><dt>総売上</dt><dd>${yen(tot.total)}</dd></div><div><dt>目標GAP</dt><dd>${gapTxt(tot.total, tg)}</dd></div><div><dt>前週比</dt><dd>${diffTxt(tot.total, tot.prev)}</dd></div></dl></div>
+    ${bar(tr)}<div class="wktiles">${rows(tot).map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></section>
+  <div class="card wkgoal"><h2>${anaYmLabel(w.ym)}の目標を入れる</h2><p>月の目標だけを入れると、週の目標は自動で出ます（${W.map(x => x.days + '日').join('・')}で割り振り）。前の週までに足りない分は、残りの週に上乗せされます。前倒しで達成していても下げません。</p>
+    <div class="wkform"><label>名前<select id="wkWho">${T.members.map(m => `<option${m === state.wkWho ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+    <label>月の目標（円）<input id="wkAmt" type="number" inputmode="numeric" min="0" step="10000" placeholder="${state.wkWho && wkGoalOf(w.ym, state.wkWho) ? wkGoalOf(w.ym, state.wkWho) : '例 1200000'}"></label>
+    <button class="btn" data-act="wkSave">保存</button></div></div>
+  <div class="wkhd"><h2>メンバー</h2><small>並び順は自分の目標に対する達成率です。カードを押すと全部の項目が見られます。</small></div>
+  <div class="wkgrid">${order.map((m, i) => `<details class="wkm"${state.wk.open === m.name ? ' open' : ''} data-wkopen="${esc(m.name)}"><summary>
+    <div class="wkt"><span class="wkrk">${m.r === null ? '－' : i + 1}</span><b>${esc(m.name)}</b>${m.leader ? '<i class="ldr">リーダー</i>' : ''}${m.r !== null && m.r >= 100 ? '<span class="wkstar" role="img" aria-label="目標達成">★</span>' : ''}<span class="wkd">前週比 ${diffTxt(m.total, m.prev)}</span></div>
+    <p class="wkr">${m.r === null ? '<small>目標が未入力</small>' : m.r + '<span>%</span>'}</p>${bar(m.r)}
+    <div class="wk4"><div><small>総売上</small><b>${yen(m.total)}</b></div><div><small>この週の目標</small><b>${m.g.goal ? yen(m.g.goal) : '—'}</b><small>月 ${m.g.month ? yen(m.g.month) : '未入力'}${m.g.extra ? `<br><em>未達分 +${yen(m.g.extra)}</em>` : ''}</small></div>
+    <div><small>目標GAP</small><b>${gapTxt(m.total, m.g.goal)}</b></div><div><small>新規売上</small><b>${yen(m.newSales)}</b></div></div></summary>
+    <dl class="wkrows">${rows(m).slice(1).map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl></details>`).join('')}</div>
+  ${noMatch.length ? `<p class="hint">CSVの担当者名と結びついていないメンバー：${noMatch.map(esc).join('・')}（設定の「名前の対応」で決められます。この期間に担当がなかっただけの場合もあります）</p>` : ''}
+  <details class="card"><summary><b>数え方</b></summary><ul class="hint">
+    <li>売上は、会計の明細（割引を引いた額）を、その予約の担当者に入れています。院は問いません。</li>
+    <li>新規売上：初めての来院（新規）から30日以内の会計。新規数：初めて来院した人の数。新規LTV＝新規売上÷新規数（その週の分）。</li>
+    <li>既存売上＝総売上−新規売上。更新数：新規以外の人が回数券を買った数（同じ日の分割は1人）。更新LTV＝その入金÷更新数。</li>
+    <li>終了数：回数券を使い切った（または「回数券更新」で終えた）人の数で、最後の1回の担当者に入れています。</li>
+    <li>物販本数：物販の明細の数。会員数：その週にサブスクの入金があった人の数（加入している全員の数ではありません）。</li>
+  </ul></details>`;
+  return h;
+}
+function E_hasStaff(m) { const E = wkEvents(); return E.sales.some(x => x.who === m) || E.news.some(x => x.who === m); }
 /* ---- Claude版からの引っ越し（管理者・最初の1回） ---- */
 async function importMigration(file) {
   if (!isAdmin()) return;
@@ -2349,13 +2468,14 @@ function keepMemDraft() {
 function render() {
   const v = $('#view');
   if (state.tab === 'mem') { const ae = document.activeElement, keep = ae && ae.closest && ae.closest('#fMem') ? { n: ae.name, s: ae.selectionStart } : null; keepMemDraft(); state.memFocus = keep; } plists = [];
-  v.innerHTML = state.tab === 'follow' ? viewFollow() : state.tab === 'cal' ? viewCal() : state.tab === 'renew' ? viewRenew() : state.tab === 'csv' ? viewCsv() : state.tab === 'mem' ? viewMembers() : state.tab === 'ana' ? viewAna() : viewSet();
+  v.innerHTML = state.tab === 'follow' ? viewFollow() : state.tab === 'cal' ? viewCal() : state.tab === 'renew' ? viewRenew() : state.tab === 'csv' ? viewCsv() : state.tab === 'mem' ? viewMembers() : state.tab === 'ana' ? viewAna() : state.tab === 'wk' ? viewWeekly() : viewSet();
   if (state.tab === 'mem' && state.memFocus && state.memFocus.n) { const el = $('#fMem [name=' + state.memFocus.n + ']'); if (el) { el.focus(); if (state.memFocus.s !== null && state.memFocus.s !== undefined) { try { el.setSelectionRange(state.memFocus.s, state.memFocus.s); } catch (e) { /* 選べない欄もある */ } } else if (el.type === 'email') { const v = el.value; el.value = ''; el.value = v; } /* メール欄は、カーソルを最後に置き直す */ } state.memFocus = null; }
 }
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
+  const el = e.target.closest('[data-wkno],[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
   const d = el.dataset;
-  if (d.anaper) { state.anaPer = d.anaper; render(); }
+  if (d.wkno) { state.wk.no = Number(d.wkno); state.wk.open = ''; render(); }
+  else if (d.anaper) { state.anaPer = d.anaper; render(); }
   else if (d.anasec) { state.anaSec = d.anasec; render(); }
   else if (d.pdel) { const before = Object.assign({}, state.plans[d.pdel] || {}); planPatch(d.pid, d.pdel, { a: null, n: null, nm: null, ad: null }, 'この月の一覧から消しました。', () => { const p = model.patients.find(q => q.id === d.pid); if (p) savePlan(p, d.pdel, before, false, '元に戻しました。'); }); }
   else if (d.pexcl) { const before = Object.assign({}, state.plans[d.pexcl] || {}), to = nextYm(d.pym); planPatch(d.pid, d.pexcl, { a: to, n: true, x: null }, `${+to.slice(5)}月の一覧に回しました。`, () => { const p = model.patients.find(q => q.id === d.pid); if (p) savePlan(p, d.pexcl, Object.assign({ a: false, n: false, x: false }, before), false, '元に戻しました。'); }); }
@@ -2389,6 +2509,12 @@ document.addEventListener('click', e => {
     for (const p of ps) saveContacts(p, countedContacts(p).map(c => Object.assign({}, c)), `重複を整理しました（${n}件）。`);
   }
   else if (d.act === 'undo') { const u = state.undo; state.undo = null; if (u) u(); }
+  else if (d.act === 'wkSave' && isAdmin()) {
+    const who = $('#wkWho').value, v = Math.round(Number($('#wkAmt').value)), ym = state.wk.ym; state.wkWho = who;
+    if (!$('#wkAmt').value || !Number.isFinite(v) || v < 0) { flash('月の目標を数字で入れてください（0で消せます）。'); return; }
+    state.wkGoals = Object.assign({}, state.wkGoals, { [ym]: Object.assign({}, state.wkGoals[ym] || {}, { [who]: v }) }); render();
+    enqueue(() => FB.set('config/weekly', { goals: { [ym]: { [who]: v } } }, true).then(() => flash(`${who}さんの${+ym.slice(5)}月の目標を${yen(v)}にしました。`), () => flash('保存できませんでした。')));
+  }
   else if (d.act === 'saveTeams') {
     const list = parseTeams($('#teamsText').value);
     setTeams(Object.assign({}, state.teams, { list })); rebuild(); render();
@@ -2405,6 +2531,7 @@ document.addEventListener('click', e => {
 });
 $('#dlg').addEventListener('click', e => { if (e.target === e.currentTarget) { e.currentTarget.close(); state.openId = null; } });
 $('#dlg').addEventListener('close', () => { state.openId = null; state.fromList = null; });
+document.addEventListener('toggle', e => { const t = e.target; if (t.dataset && t.dataset.wkopen !== undefined && state.wk) state.wk.open = t.open ? t.dataset.wkopen : (state.wk.open === t.dataset.wkopen ? '' : state.wk.open); }, true);
 document.addEventListener('keydown', e => { // 一覧の行はキーボードでも開ける
   const r = e.target; if ((e.key === 'Enter' || e.key === ' ') && r.matches && r.matches('.lrow[data-id][role=button]')) { e.preventDefault(); openPatient(r.dataset.id); }
 });
@@ -2412,6 +2539,8 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.alias !== undefined && isAdmin()) { const raw = t.dataset.alias; state.teams.alias[raw] = t.value; personMemo.clear(); enqueue(() => FB.set('config/teams', { alias: { [raw]: t.value } }, true).then(() => flash('名前の対応を保存しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && t.dataset.own !== undefined && isAdmin()) { const id = t.dataset.own; state.teams.own[id] = t.value; enqueue(() => FB.set('config/teams', { own: { [id]: t.value } }, true).then(() => flash(t.value ? `担当を${t.value}さんにしました。` : '担当を自動（最後の担当）に戻しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
+  if (t.dataset && t.dataset.wkym !== undefined) { state.wk = { ym: t.value, no: 1, open: '' }; render(); return; }
+  if (t.id === 'wkWho') { state.wkWho = t.value; render(); return; }
   if (t.dataset && t.dataset.anamonth !== undefined) { state.anaPer = t.value ? 'm:' + t.value : 'all'; render(); return; }
   if (t.id === 'file') { if (t.files.length) loadFiles([...t.files]); }
   else if (t.id === 'mig') { if (t.files.length) importMigration(t.files[0]); }

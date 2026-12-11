@@ -740,7 +740,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/11-4';
+const APP_VER = '12/11-5';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2259,7 +2259,7 @@ const canWk = () => isAdmin() && !!wkTeam();
 const ymOfDay = d => dayISO(d).slice(0, 7);
 const wkYmLabel = ym => `${ym.slice(0, 4)}年${+ym.slice(5)}月`;
 const ymDays = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
-const prevYm = ym => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 2, 1)); return d.toISOString().slice(0, 7); };
+const prevYm = (ym, step = 1) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1 - step, 1)); return d.toISOString().slice(0, 7); }; // step=-1 で次の月
 /* 週の区切り：1〜7日／8〜14日／15〜21日／22〜28日／29日〜月末 */
 function wkRanges(ym) {
   const f = toDay(ym + '-01'), n = ymDays(ym), out = [];
@@ -2307,7 +2307,8 @@ function viewWeekly() {
   const ao = Object.values(state.asOfByStore || {}).filter(Number.isFinite), dataTo = ao.length ? Math.max(...ao) : model.asOf || todayDay(), today = Math.min(todayDay(), dataTo); // 最初は、CSVのデータがある最後の日の週を出す
   if (!state.wk) { const w = wkOfDay(today); state.wk = { ym: w.ym, no: w.no, open: '' }; }
   const W = wkRanges(state.wk.ym), w = W.find(x => x.no === state.wk.no) || W[0], pw = wkPrev(w);
-  const months = [...new Set([ymOfDay(today), ...[...data.res.values()].filter(r => !r.deleted && r.day <= today).map(r => ymOfDay(r.day))])].sort().reverse().slice(0, 12);
+  const nowYm = ymOfDay(todayDay()), ahead = [nowYm]; for (let i = 0; i < 3; i++) ahead.push(prevYm(ahead[ahead.length - 1], -1)); // 先の目標も入れられるよう、今月から3か月先まで出す
+  const months = [...new Set([...ahead, ...Object.keys(state.wkGoals || {}), ...[...data.res.values()].filter(r => !r.deleted && r.day <= today).map(r => ymOfDay(r.day))])].sort().reverse().slice(0, 18);
   const rate = (a, b) => (b ? Math.round(a / b * 100) : null);
   const gapTxt = (t, g) => (!g ? '—' : t >= g ? `<span class="wkok">+${yen(t - g)} 達成</span>` : 'あと ' + yen(g - t));
   const diffTxt = (t, p) => `<span class="${t >= p ? 'wkup' : 'wkdn'}">${t >= p ? '↑' : '↓'} ${yen(Math.abs(t - p))}</span>`;

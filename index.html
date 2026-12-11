@@ -306,6 +306,7 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .addbox{margin:12px 0 4px} .addbox label{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap} .addbox input{flex:1;max-width:320px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:38px;font-size:15px;color:var(--ink)}
 #addres{display:grid;gap:2px;margin-top:6px;max-width:640px} .addhit{text-align:left;background:none;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:13px} .addhit:hover{background:var(--sunken)} .addhit small{color:var(--sub)}
 .outbox{margin-top:10px;font-size:13px} .outbox summary{cursor:pointer;color:var(--sub)}
+.vsw{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px} .vsw>span{font-size:12px;color:var(--sub);margin-right:2px} .vsw small{font-size:10px;margin-left:4px;color:var(--yamabuki)} i.ldr{font-style:normal;font-size:10px;color:var(--yamabuki);margin-left:4px} .ownsel{display:block;margin-top:6px;font-size:12px;color:var(--sub)} .ownsel select{font:inherit;margin-left:4px}
 .ctmonths{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px} .lk.ctn{font-variant-numeric:tabular-nums} .ctres{display:block;font-weight:700;color:var(--sub)} .ctres.back{color:var(--tokiwa)} .ctres.no{color:var(--shu)}
 .cth{font-size:14px;margin:16px 0 4px;color:var(--sub);font-weight:700}
 .cttbl{table-layout:fixed;width:100%;min-width:480px} .cttbl th:first-child{width:34%} .cttbl td.r,.cttbl th.r{white-space:nowrap} .cttbl .pct{display:inline-block;min-width:3.2em;margin-left:6px;color:var(--sub);font-size:12px}
@@ -347,6 +348,7 @@ details.mig{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;fo
     <div class="me" id="meBox" hidden></div>
   </header>
   <p class="warn" id="warn" hidden></p>
+  <div class="vsw" id="viewSw" role="group" aria-label="見かたの切り替え" hidden></div>
   <div class="staffbar area" id="areaBar" role="group" aria-label="エリアで切り替え" hidden></div>
   <div class="chips storebar" id="storeBar" role="group" aria-label="院で切り替え" hidden></div>
   <div class="staffbar" id="staffBar" role="group" aria-label="担当者で切り替え" hidden></div>
@@ -720,7 +722,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '11/28-2';
+const APP_VER = '12/11-1';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -732,7 +734,7 @@ const todayDay = () => { const t = new Date(); return Math.round(Date.UTC(t.getF
 const ymd = n => { const d = dayToDate(n); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 
 let data = emptyData(), model;
-const state = { tab: 'follow', staff: '', store: '', area: '', areas: [], asOfByStore: {}, single: '', storeList: [], calMode: 'attn', open: {}, month: null, asOf: todayDay(),
+const state = { view: (() => { try { return localStorage.getItem('raiin-view') || 'area'; } catch (e) { return 'area'; } })(), team: '', teams: { list: [], alias: {}, own: {} }, tab: 'follow', staff: '', store: '', area: '', areas: [], asOfByStore: {}, single: '', storeList: [], calMode: 'attn', open: {}, month: null, asOf: todayDay(),
   settings: Object.assign({}, DEFAULT_SETTINGS), pace: {}, loadMsg: '', openId: null,
   me: null, members: [], memEdit: null, areasAll: [], gate: 'loading', loadTotal: 0, loadDone: 0, dbState: 'loading', loadProg: '', contacts: {}, renewCall: {}, hidden: {}, plans: {}, onlyNew: {}, isOwner: false, canAdmin: true, canWrite: true, metaVersion: null, partIds: [], savedAt: null, saving: false, note: '' };
 
@@ -991,6 +993,7 @@ async function startData() {
   state.dbState = 'loading'; rebuild();
   unsubs.push(FB.watchList('fcset', list => { const m = {}; for (const x of list) m[x.id] = x.data || {}; state.fcSet = m; rebuild(); }, () => {}));
   unsubs.push(FB.watch('config/settings', (x, pending) => { if (pending) return; state.settings = Object.assign({}, DEFAULT_SETTINGS, x || {}); rebuild(); }, () => {}));
+  unsubs.push(FB.watch('config/teams', (x, pending) => { if (pending) return; setTeams(x); rebuild(); }, () => {}));
   unsubs.push(FB.watch('config/areas', (x, pending) => {
     if (pending) return;
     state.areasAll = normAreas(x ? x.list : []); state.areasLoaded = true;
@@ -1204,7 +1207,56 @@ const FC_ALL = 'FC全体';
 const areaObjOf = store => { const n = areaOf(store); return n ? state.areas.find(a => a.name === n) || null : null; };
 const isFcStore = store => { const a = areaObjOf(store); return !!(a && a.fc); };
 const fcSplit = () => state.areas.some(a => a.fc) && state.areas.some(a => !a.fc); // 直営とFCの両方が見える人だけ、分けて表示する
-const inArea = (store, name) => !name ? (!fcSplit() || !isFcStore(store)) : name === FC_ALL ? isFcStore(store) : (areaOf(store) || NO_AREA) === name;
+/* ===== チーム（1月からの個人単位の見かた）。いまは管理者だけが試せる ===== */
+const nameKey = s => String(s || '').normalize('NFKC').replace(/[（(][^）)]*[）)]/g, '').replace(/[\s\u3000・]/g, '').replace(/(さん|先生)$/, '');
+let teamIdx = null; const personMemo = new Map();
+function setTeams(x) {
+  x = x || {};
+  const list = Array.isArray(x.list) ? x.list.filter(t => t && t.name && Array.isArray(t.members)).map(t => ({ name: String(t.name), members: t.members.map(String).filter(Boolean) })) : [];
+  state.teams = { list, alias: Object.assign({}, x.alias || {}), own: Object.assign({}, x.own || {}) };
+  teamIdx = null; personMemo.clear();
+}
+function tIdx() {
+  if (teamIdx) return teamIdx;
+  const byName = new Map(), byKey = new Map(), sur = new Map();
+  for (const t of state.teams.list) for (const m of t.members) {
+    const k = nameKey(m), sn = nameKey(String(m).split(/[\s\u3000]/)[0]);
+    byName.set(m, { name: m, team: t.name, leader: t.members[0] === m }); byKey.set(k, m);
+    if (sn && sn !== k) sur.set(sn, sur.has(sn) ? null : m); // 名字が同じ人が2人以上いたら、名字だけでは決めない
+  }
+  return (teamIdx = { byName, byKey, sur });
+}
+/* CSVの担当者名 → チーム表の名前。完全に同じ（空白・カッコ書きは無視）なら一致、名字が1人だけ合えば「推定」 */
+function autoPerson(raw) {
+  const I = tIdx(), k = nameKey(raw); if (!k) return { name: '', how: '' };
+  if (I.byKey.has(k)) return { name: I.byKey.get(k), how: 'exact' };
+  for (const [sn, m] of I.sur) if (m && k.startsWith(sn)) return { name: m, how: 'sur' };
+  return { name: '', how: '' };
+}
+function personOf(raw) {
+  if (!raw) return '';
+  if (personMemo.has(raw)) return personMemo.get(raw);
+  const al = state.teams.alias[raw], v = al === '-' ? '' : al ? al : autoPerson(raw).name;
+  personMemo.set(raw, v); return v;
+}
+const personP = p => state.teams.own[p.id] || personOf(p.staff);
+const teamOfPerson = n => { const x = n && tIdx().byName.get(n); return x ? x.team : ''; };
+const teamMode = () => isAdmin() && state.view === 'team' && state.teams.list.length > 0;
+const pScopeOk = p => !teamMode() || !state.team || teamOfPerson(personP(p)) === state.team;
+const pStaffOk = p => (teamMode() ? !state.staff || personP(p) === state.staff : !state.staff || p.staff === state.staff);
+const pOk = p => pScopeOk(p) && pStaffOk(p);
+const sOk = raw => (teamMode() ? (!state.team || teamOfPerson(personOf(raw)) === state.team) && (!state.staff || personOf(raw) === state.staff) : !state.staff || raw === state.staff);
+const whoLabel = raw => (teamMode() ? personOf(raw) || raw + '（チーム外）' : raw);
+function parseTeams(txt) {
+  const out = [];
+  for (const line of String(txt || '').split(/\n/)) {
+    const m = line.match(/^\s*([^：:]+?)\s*[：:]\s*(.+)$/); if (!m) continue;
+    const members = m[2].split(/[・、,，/／]/).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+    if (members.length) out.push({ name: m[1].trim(), members });
+  }
+  return out;
+}
+const inArea = (store, name) => teamMode() ? true : !name ? (!fcSplit() || !isFcStore(store)) : name === FC_ALL ? isFcStore(store) : (areaOf(store) || NO_AREA) === name;
 /* FCのエリアは、目安の設定をエリアごとに持てる（回数券の金額は全体で共通） */
 const FC_KEYS = ['b1', 'd1', 'b2', 'd2', 'd3', 'renewDays', 'tol', 'soon', 'awayDays', 'alertDays', 'startDay', 'renewRate'];
 function withFc(base, a) {
@@ -1226,15 +1278,15 @@ const curSet = () => { const a = fcAreaNow(); return a ? withFc(model.settings, 
 const pSet = p => p.st || model.settings;
 const canEditSet = () => canManage() || isFcOwnerOf(fcAreaNow());
 const storeAsOf = s => (state.asOfByStore[s] !== undefined ? state.asOfByStore[s] : state.asOf);
-const tanto = p => (state.single ? '' : shortStore(p.store) + '　') + '担当 ' + p.staff;
+const tanto = p => (state.single ? '' : shortStore(p.store) + '　') + '担当 ' + (teamMode() ? personP(p) || p.staff : p.staff);
 let wantArea = null; try { wantArea = localStorage.getItem('raiin-area'); } catch (e) { /* 保存領域が使えない環境では毎回「全エリア」から始まる */ }
 function rememberArea() { try { localStorage.setItem('raiin-area', state.area); } catch (e) { /* 覚えられなくても画面は動く */ } }
 
 /* 外した患者さん：外した日より後に来院があれば、自動で元に戻る */
 const isHidden = p => { const d = state.hidden[p.id]; return !!d && !p.visits.some(v => v.day > toDay(d)); };
-const visibleAll = () => model.patients.filter(p => p.last && p.tracked && inArea(p.store, state.area) && (!state.store || p.store === state.store));
+const visibleAll = () => model.patients.filter(p => p.last && p.tracked && inArea(p.store, state.area) && (!state.store || p.store === state.store) && pScopeOk(p));
 const visible = () => visibleAll().filter(p => !isHidden(p));
-const scoped = () => visible().filter(p => !state.staff || p.staff === state.staff);
+const scoped = () => visible().filter(pStaffOk);
 const BY_LAST = ['ended', 'cancelled', 'nobook']; // 予約がない人は、最後の来院が古い順
 const sorter = (a, b) => (SEVERITY[a.status] - SEVERITY[b.status]) || (a.status === 'away' ? b.last.day - a.last.day : 0) || (BY_LAST.includes(a.status) ? a.last.day - b.last.day : 0) || ((b.overdue || 0) - (a.overdue || 0)) || (a.last.day - b.last.day);
 
@@ -1263,8 +1315,36 @@ function detail(p) {
 }
 
 /* ---- 上部 ---- */
+function renderViewSw() {
+  const v = $('#viewSw'), on = isAdmin() && state.teams.list.length > 0; v.hidden = !on;
+  v.innerHTML = on ? `<span>見かた</span><button class="chip" data-view="area" aria-pressed="${!teamMode()}">エリア・院</button><button class="chip" data-view="team" aria-pressed="${teamMode()}">チーム<small>試験中</small></button>` : '';
+}
+function renderTeamChrome() {
+  const all = model.patients.filter(p => p.last && p.tracked && !isHidden(p)), attn = ps => ps.filter(p => ATTN.includes(p.status)).length;
+  const teams = state.teams.list;
+  if (state.team && !teams.some(t => t.name === state.team)) state.team = '';
+  state.area = ''; state.store = ''; state.storeList = []; state.single = '';
+  const ab = $('#areaBar'); ab.hidden = false;
+  ab.innerHTML = [''].concat(teams.map(t => t.name)).map(n => `<button data-team="${esc(n)}" aria-pressed="${n === state.team}"><span>${n ? esc(n) : '全チーム'}</span><small>要フォロー ${attn(all.filter(p => (n ? teamOfPerson(personP(p)) === n : !!teamOfPerson(personP(p)))))}人</small></button>`).join('');
+  $('#storeBar').hidden = true; $('#storeBar').innerHTML = '';
+  const stb = $('#staffBar'), t = teams.find(x => x.name === state.team);
+  if (!t) { state.staff = ''; stb.hidden = true; stb.innerHTML = ''; }
+  else {
+    if (state.staff && !t.members.includes(state.staff)) state.staff = '';
+    const tk = all.filter(p => p.isTicket), cnt = m => tk.filter(p => (m ? personP(p) === m : teamOfPerson(personP(p)) === t.name) && ATTN.includes(p.status)).length;
+    stb.hidden = false;
+    stb.innerHTML = [''].concat(t.members).map(m => `<button data-staff="${esc(m)}" aria-pressed="${m === state.staff}"><span>${m ? esc(m) + (m === t.members[0] ? ' <i class="ldr">リーダー</i>' : '') : 'チーム全員'}</span><small>要フォロー ${cnt(m)}人</small></button>`).join('');
+  }
+  $('#storeName').textContent = state.staff || state.team || '全チーム';
+  const sd0 = curSet().startDay, sd = sd0 ? toDay(sd0) : null;
+  $('#asOfLabel').textContent = model.counts.res ? `${model.stores.length}院のデータ　${sd !== null && sd >= model.dataStart ? md(sd) + ' 以降に回数券を買った患者さん' : '回数券で通っている患者さん'} ${scoped().length}人` : '';
+  const warn = $('#warn'); warn.hidden = true; warn.innerHTML = '';
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === state.tab));
+}
 function renderChrome() {
   areaMemo.clear();
+  renderViewSw();
+  if (teamMode()) return renderTeamChrome();
   const all = model.patients.filter(p => p.last && p.tracked && !isHidden(p)), dataStores = model.stores;
   const hasAreas = state.areas.length > 0, attn = ps => ps.filter(p => ATTN.includes(p.status)).length;
   const split = fcSplit(), areaNames = state.areas.filter(a => !split || !a.fc).map(a => a.name);
@@ -1417,6 +1497,19 @@ function storeTable() {
   });
   return sumTable('院別のまとめ', '院名を押すと、その院だけに切り替わります。「データの日付」は、その院のCSVを最後に読み込んだ日です。', '院', 'データの日付', rows, all);
 }
+function teamTable() {
+  const all = model.patients.filter(p => p.last && p.tracked && !isHidden(p) && p.isTicket);
+  if (state.staff) return sumTable(`${esc(state.staff)}さんのまとめ`, 'どの院の患者さんも合わせた、担当している回数券の患者さんの人数です。', '担当', '', [{ cell: esc(state.staff), label: state.staff + 'さんの', ps: all.filter(p => personP(p) === state.staff) }]);
+  const t = state.teams.list.find(x => x.name === state.team);
+  if (t) {
+    const ps = all.filter(p => teamOfPerson(personP(p)) === t.name);
+    return sumTable(`${esc(t.name)}のメンバー別のまとめ`, '院をまたいで、担当している回数券の患者さんの人数です。名前を押すと、その人の患者さんだけに切り替わります。', '担当', '',
+      t.members.map(m => ({ cell: `<button class="lk" data-staff="${esc(m)}">${esc(m)}</button>`, label: m + 'さんの', ps: ps.filter(p => personP(p) === m) })), ps);
+  }
+  const ps = all.filter(p => teamOfPerson(personP(p))), out = all.filter(p => !teamOfPerson(personP(p)));
+  const rows = state.teams.list.map(x => ({ cell: `<button class="lk" data-team="${esc(x.name)}">${esc(x.name)}</button>`, label: x.name + 'の', extra: `${x.members.length}人`, ps: ps.filter(p => teamOfPerson(personP(p)) === x.name) }));
+  return sumTable('チーム別のまとめ', `チーム名を押すと、そのチームだけに切り替わります。担当者がチームに入っていない患者さん（${out.length}人）は数えていません。設定の「名前の対応」で、どの人かを決めると入ります。`, 'チーム', '人数', rows, ps);
+}
 function staffTable() {
   const tk = visible().filter(p => p.isTicket);
   const staffs = [...new Set(tk.map(p => p.staff))].sort((a, b) => tk.filter(p => p.staff === b).length - tk.filter(p => p.staff === a).length);
@@ -1478,7 +1571,7 @@ function contactTable() {
   const row = (name, l, ctx) => { const t = (ctx ? ctx + '・' : '') + plain(name); return `<tr><td>${name}</td><td class="r">${cell(l.filter(r => r.m === 'line'), t + '・LINE')}</td><td class="r">${cell(l.filter(r => r.m === 'letter'), t + '・手紙')}</td><td class="r">${cell(l, t + '・LINEと手紙')}</td></tr>`; };
   const head = first => `<tr><th>${first}</th><th class="r">LINE</th><th class="r">手紙</th><th class="r">合計</th></tr>`;
   const groups = CT_GROUPS.filter(([k]) => sel.some(r => r.g === k));
-  const byKey = new Map(); for (const r of sel) { const k = state.single ? r.p.staff : shortStore(r.p.store); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
+  const byKey = new Map(); for (const r of sel) { const k = teamMode() ? personP(r.p) || 'チーム外' : state.single ? r.p.staff : shortStore(r.p.store); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
   const nWait = sel.filter(r => r.wait).length, nWaitAll = recs.filter(r => r.wait).length;
   const shown = months.slice(0, 12);
   return `<div class="card sum"><h2>LINE・手紙の結果</h2><p>送った月ごとに、<b>戻った人／送った人</b>を数えています。同じ人に同じ方法で30日以内に何度送っても、1回と数えます。「戻った」は、送ってから${CT_WINDOW}日以内に来院した人です。${CT_WINDOW}日たつまでは結果待ちで、次の予約が入っていれば仮に数えます。${CT_WINDOW}日たつと確定し、そのあとは変わりません。来院と予約はCSVを入れると反映されます。</p>
@@ -1487,8 +1580,8 @@ function contactTable() {
     <div class="ctmonths" role="group" aria-label="内訳を見る月">${shown.map(ym => `<button class="chip" data-ctmonth="${ym}" aria-pressed="${ym === state.ctMonth}">${ymLabel(ym)}</button>`).join('')}</div>
     <h3 class="cth">${ymLabel(state.ctMonth)}　送ったときの状況ごと</h3>
     <div style="overflow-x:auto"><table class="cttbl">${head('状況')}${groups.map(([k, n]) => row(n, sel.filter(r => r.g === k), ymLabel(state.ctMonth))).join('')}${groups.length > 1 ? row('<b>合計</b>', sel, ymLabel(state.ctMonth)) : ''}</table></div>
-    <h3 class="cth">${ymLabel(state.ctMonth)}　${state.single ? '担当ごと' : '院ごと'}</h3>
-    <div style="overflow-x:auto"><table class="cttbl">${head(state.single ? '担当' : '院')}${[...byKey.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => row(esc(k), l, ymLabel(state.ctMonth))).join('')}${byKey.size > 1 ? row('<b>合計</b>', sel, ymLabel(state.ctMonth)) : ''}</table></div>
+    <h3 class="cth">${ymLabel(state.ctMonth)}　${teamMode() || state.single ? '担当ごと' : '院ごと'}</h3>
+    <div style="overflow-x:auto"><table class="cttbl">${head(teamMode() || state.single ? '担当' : '院')}${[...byKey.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, l]) => row(esc(k), l, ymLabel(state.ctMonth))).join('')}${byKey.size > 1 ? row('<b>合計</b>', sel, ymLabel(state.ctMonth)) : ''}</table></div>
     <p class="note" style="margin-top:8px">人数が少ないうちは、割合が大きく動きます。人数とあわせて見てください。${nWaitAll ? `「結果待ちあり」の月は、まだ数字が確定していません（${ymLabel(state.ctMonth)}の結果待ちは${nWait}件）。報告には、結果待ちがなくなった月の数字を使ってください。` : ''}前からの記録の「送ったときの状況」は、来院データから推定しています。</p></div>`;
 }
 /* 空いた期間ごとの戻りやすさ：LINE・手紙を送ったときに空いていた日数と、何もしなかった人が自然に戻った割合を並べる */
@@ -1533,7 +1626,8 @@ function viewFollow() {
   if (state.dbState === 'loading' || !model.counts.res) return emptyHTML();
   let h = `<p class="guide">声をかけたい順に並べています。行を押すと、その人の来院カレンダーとこの先の目安が開き、来院ペースも変えられます。</p>
     <details class="critbox" data-g="crit"${state.open.crit ? ' open' : ''}><summary>要フォローの基準</summary>${critHTML()}</details>`;
-  if (!state.staff) {
+  if (teamMode()) h += teamTable();
+  else if (!state.staff) {
     if (state.areas.length && (!state.area || state.area === FC_ALL) && !state.store) h += areaTable();
     else if (state.storeList.length && !state.store) h += storeTable();
   }
@@ -1562,7 +1656,7 @@ function viewFollow() {
     } else body = fbar + (shown.length ? `<div class="list">${head}${shown.map(p => rowHTML(p, canCt)).join('')}</div>` : emptyMsg);
     h += `<details class="group s-${g.k}" data-g="${g.k}"${open ? ' open' : ''}><summary><i class="dot"></i><span class="gt">${g.title}</span><b>${shown.length !== rows.length ? `${shown.length}人<i class="of"> / ${rows.length}人中</i>` : `${rows.length}人`}</b><small>${g.help.replace('{n}', model.settings.awayDays)}</small></summary>${body}</details>`;
   }
-  const hid = visibleAll().filter(isHidden).filter(p => !state.staff || p.staff === state.staff).sort((a, b) => b.last.day - a.last.day);
+  const hid = visibleAll().filter(isHidden).filter(pStaffOk).sort((a, b) => b.last.day - a.last.day);
   if (hid.length) h += `<details class="group s-hidden" data-g="hidden"${state.open.hidden ? ' open' : ''}><summary><i class="dot"></i><span class="gt">外した患者さん</span><b>${hid.length}人</b><small>「外す」を押した患者さんです。要フォローなどの人数には入れていません。また来院すると、自動でもとの一覧に戻ります。</small></summary>
     <div class="list">${hid.map(p => `<div class="lrow hrow" data-id="${esc(p.id)}" role="button" tabindex="0"><span class="who"><span class="nmbox"><span class="nm" style="display:block">${esc(pname(p))}</span><small>${esc(tanto(p))}</small></span></span><span><span class="tag">${esc(ticketText(p))}</span></span><span>最後の来院 ${md(p.last.day)}</span><span class="acts" style="display:flex"><button class="hidebtn" data-unhide="${esc(p.id)}">戻す</button></span></div>`).join('')}</div></details>`;
   return h;
@@ -1647,7 +1741,7 @@ function viewRenew() {
   const scIds = new Set(sc.map(p => p.id)), haveKey = new Set(rowsAll.map(r => r.key));
   for (const k of Object.keys(state.plans)) {
     const pl = state.plans[k]; if (!pl || !pl.a || haveKey.has(k)) continue;
-    const p = model.patients.find(q => q.id === k.split('@')[0]); if (!p || !p.last || !inArea(p.store, state.area) || (state.store && p.store !== state.store) || (state.staff && p.staff !== state.staff)) continue;
+    const p = model.patients.find(q => q.id === k.split('@')[0]); if (!p || !p.last || !inArea(p.store, state.area) || (state.store && p.store !== state.store) || !pOk(p)) continue;
     rowsAll.push({ p, t: p.tk || { type: '回数券なし', uses: [], start: null }, end: null, done: false, next: null, key: k, plan: pl, added: true });
   }
   const months = new Map(), outs = new Map();
@@ -1661,7 +1755,7 @@ function viewRenew() {
   const noPrice = rowsAll.filter(r => !priceOf(r.t.type)), noTypes = [...new Set(noPrice.map(r => r.t.type))];
   /* 参考：実際の更新率（更新のタイミングを迎えた人のうち、回数券を買った人） */
   const sd0 = curSet().startDay ? toDay(curSet().startDay) : null;
-  const rp = model.renewPoints.filter(x => x.p.last && x.t.known && (sd0 === null || x.t.start >= sd0) && (!state.staff || x.p.staff === state.staff) && inArea(x.p.store, state.area) && (!state.store || x.p.store === state.store));
+  const rp = model.renewPoints.filter(x => x.p.last && x.t.known && (sd0 === null || x.t.start >= sd0) && pOk(x.p) && inArea(x.p.store, state.area) && (!state.store || x.p.store === state.store));
   const yes = rp.filter(x => x.renewed).length;
 
   let top = `<p class="guide">この先、いつ・何人の回数券が終了するかと、更新の売上見込みです。月の一覧で、更新の提案予定を選べます。</p>`;
@@ -1723,7 +1817,7 @@ function addResults(q) {
   const box = $('#addres'); if (!box) return;
   q = String(q || '').trim(); if (!q) { box.innerHTML = ''; return; }
   const n = q.replace(/[\s\u3000]/g, '');
-  const hits = model.patients.filter(p => p.last && inArea(p.store, state.area) && (!state.store || p.store === state.store) && (!state.staff || p.staff === state.staff) && pname(p).replace(/[\s\u3000]/g, '').includes(n)).sort((a, b) => b.last.day - a.last.day).slice(0, 8);
+  const hits = model.patients.filter(p => p.last && inArea(p.store, state.area) && (!state.store || p.store === state.store) && pOk(p) && pname(p).replace(/[\s\u3000]/g, '').includes(n)).sort((a, b) => b.last.day - a.last.day).slice(0, 8);
   box.innerHTML = hits.length ? hits.map(p => `<button class="addhit" data-addp="${esc(p.id)}"><b>${esc(pname(p))}</b> <small>${esc(tanto(p))}・${esc(ticketText(p))}・最後の来院 ${md(p.last.day)}</small></button>`).join('') : '<small style="color:var(--sub)">見つかりません</small>';
 }
 function toggleHide(id, on) {
@@ -1784,6 +1878,26 @@ function viewCsv() {
 }
 
 /* ---- 設定 ---- */
+function teamsCardHTML() {
+  const L = state.teams.list, I = tIdx();
+  const T = todayDay(), cnt = new Map();
+  for (const r of data.res.values()) { if (r.deleted || !r.staff || r.day < T - 120 || r.day > T) continue; cnt.set(r.staff, (cnt.get(r.staff) || 0) + 1); }
+  const raws = [...cnt.keys()].map(raw => { const al = state.teams.alias[raw], a = autoPerson(raw); return { raw, n: cnt.get(raw), al, auto: a, who: al === '-' ? '' : al || a.name }; });
+  const rank = x => (x.al ? 3 : x.auto.how === 'exact' ? 4 : x.auto.how === 'sur' ? 1 : 0);
+  raws.sort((a, b) => rank(a) - rank(b) || b.n - a.n);
+  const members = L.flatMap(t => t.members), used = new Set(raws.map(x => x.who).filter(Boolean));
+  const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+  const st = x => x.al === '-' ? '<span style="color:var(--sub)">対象外</span>' : x.al ? '<span class="n s-ok">手で決定</span>' : x.auto.how === 'exact' ? '<span class="n s-ok">一致</span>' : x.auto.how === 'sur' ? '<span class="n s-late">名字で推定</span>' : '<span class="n s-cancelled">未対応</span>';
+  const nNg = raws.filter(x => !x.al && x.auto.how !== 'exact').length;
+  return `<div class="card" style="grid-column:1/-1"><h2>チームとメンバー<small style="font-weight:400;color:var(--sub)">（試験中・管理者だけ）</small></h2>
+    <p>1行に1チームで「チーム名：名前・名前…」と書きます。1人目をリーダーにします。保存すると、上に「見かた：エリア・院／チーム」の切り替えが出ます（いまは管理者の画面だけです）。</p>
+    <textarea id="teamsText" rows="${Math.max(4, L.length + 1)}" aria-label="チームとメンバー" placeholder="チーム西山：西山 隼人・渡辺 孝太郎・平得 美星">${esc(L.map(t => t.name + '：' + t.members.join('・')).join('\n'))}</textarea>
+    <p style="margin:10px 0 0"><button class="btn" data-act="saveTeams">チームを保存</button></p>
+    ${L.length ? `<h3 style="margin-top:18px">名前の対応</h3><p>Quick Reserveの担当者名（直近120日に予約がある名前）が、チーム表のどの人かです。<b>名字で推定</b>と<b>未対応</b>は確認して、右の欄で選んでください。チームに入らない人は「対象外」にします。${nNg ? `確認が必要な名前：<b>${nNg}件</b>` : '全員つながっています。'}</p>
+    <div class="anawrap"><table class="ana"><tr><th>Quick Reserveの名前</th><th class="r">予約</th><th>状態</th><th>チーム表の名前</th></tr>${raws.map(x => `<tr><td>${esc(x.raw)}</td><td class="r">${x.n}</td><td>${st(x)}</td><td><select data-alias="${esc(x.raw)}">${opt('', x.auto.name ? `自動：${x.auto.name}` : '（未対応）', !x.al)}${members.map(m => opt(m, `${m}（${I.byName.get(m).team}）`, x.al === m)).join('')}${opt('-', '対象外', x.al === '-')}</select></td></tr>`).join('')}</table></div>
+    ${members.filter(m => !used.has(m)).length ? `<p style="margin-top:10px;color:var(--yamabuki)">直近120日のCSVに見つからないメンバー：${members.filter(m => !used.has(m)).map(esc).join('、')}</p>` : ''}` : ''}
+  </div>`;
+}
 function viewSet() {
   const s = curSet(), c = model.counts, adm = canManage(), fcA = fcAreaNow(), ed = canEditSet(), dis = ed ? '' : ' disabled';
   const num = (k, min, max) => `<input type="number" inputmode="numeric" min="${min}" max="${max}" value="${s[k]}" data-set="${k}" aria-label="${k}"${dis}>`;
@@ -1810,6 +1924,7 @@ function viewSet() {
   <div class="card"><h2>回数券の金額</h2><p>「更新見込み」の売上見込みに使います。同じ回数券で更新した場合の金額です。</p>
     <table class="prices">${(() => { const pr = Object.assign({}, DEFAULT_PRICES, s.prices || {}); const types = [...new Set(Object.keys(pr).concat(model.patients.filter(p => p.tk && p.tk.known && /^[A-Z]+\d+$/.test(p.tk.type)).map(p => p.tk.type)))].sort((a, b) => a.replace(/\d+/, '').localeCompare(b.replace(/\d+/, '')) || parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, ''))); return types.map(t => `<tr><td>${esc(t)}</td><td class="r">¥ <input type="number" inputmode="numeric" min="0" step="500" value="${pr[t] || ''}" data-price="${esc(t)}" aria-label="${esc(t)}の金額" placeholder="未設定"${adm ? '' : ' disabled'}></td></tr>`).join(''); })()}</table>
   </div>
+  ${adm ? teamsCardHTML() : ''}
   <div class="card"><h2>エリアと院</h2><p>1行に1エリアで「エリア名：院名・院名…」と書きます。院名は、Quick Reserveの店舗名に入っている名前（千葉院など）にしてください。FCのエリアは、名前のうしろに「（FC）」を付けます（例：山田オーナー（FC）：○○院・△△院）。</p>
     <textarea id="areasText" rows="${Math.max(4, state.areas.length + 1)}" aria-label="エリアと院"${adm ? '' : ' disabled'}>${esc(state.areas.map(a => a.name + (a.fc ? '（FC）' : '') + '：' + a.stores.join('・')).join('\n'))}</textarea>
     ${adm ? '<p style="margin:10px 0 0"><button class="btn" data-act="saveAreas">エリアを保存</button></p>' : ''}
@@ -1917,7 +2032,7 @@ function openPatient(id, keep) {
         : '<p class="note" style="margin-top:8px">まだ記録がありません。送ったらボタンを押してください。今日の日付で残ります。</p>'}
       ${state.canWrite ? '' : '<p class="note">このアカウントは「見るだけ」の権限なので、記録できません。</p>'}`;
   }
-  $('#dlg').innerHTML = `${state.fromList !== null && state.fromList !== undefined && plists[state.fromList] ? '<button class="lk back" data-act="backList">← 一覧に戻る</button>' : ''}<div class="dh"><div><h2 id="dlgTitle">${esc(pname(p))}</h2><small>${p.name ? '顧客ID ' + esc(p.id) + '　' : ''}${esc(tanto(p))}</small><small>${esc(tline)}</small></div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
+  $('#dlg').innerHTML = `${state.fromList !== null && state.fromList !== undefined && plists[state.fromList] ? '<button class="lk back" data-act="backList">← 一覧に戻る</button>' : ''}<div class="dh"><div><h2 id="dlgTitle">${esc(pname(p))}</h2><small>${p.name ? '顧客ID ' + esc(p.id) + '　' : ''}${esc(tanto(p))}</small><small>${esc(tline)}</small>${teamMode() ? `<label class="ownsel">担当 <select data-own="${esc(p.id)}"><option value="">自動（最後の担当：${esc(personOf(p.staff) || p.staff)}）</option>${state.teams.list.flatMap(t => t.members.map(m => `<option value="${esc(m)}"${state.teams.own[p.id] === m ? ' selected' : ''}>${esc(m)}（${esc(t.name)}）</option>`)).join('')}</select></label>` : ''}</div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
     <div class="db"><div class="say s-${p.status}"><b>${isHidden(p) ? '外した患者さん' : LABEL[p.status]}</b>　${esc(detail(p))}<button class="hidebtn" style="margin-left:10px" data-${isHidden(p) ? 'unhide' : 'hide'}="${esc(p.id)}">${isHidden(p) ? 'もとの一覧に戻す' : '一覧から外す'}</button></div>
     ${ctHTML}${paceHTML}<h3>カレンダー</h3>${calendarsHTML(p)}
     <div class="cols2"><div><h3>来院の記録</h3><table><tr><th>日付</th><th>内容</th><th class="r">前回から</th></tr>${hist}</table></div>
@@ -2063,9 +2178,9 @@ function viewAna() {
   const toEnd = mon ? Math.min(T, Math.round(Date.UTC(+mon.slice(0, 4), +mon.slice(5), 0) / DAY_MS)) : T;
   const inPer = d => d >= fromDay && d <= toEnd;
   const allMonths = [...new Set(B.all.filter(r => !r.deleted && r.day <= T).map(r => anaYm(r.day)))].sort().reverse();
-  const NS = B.news.filter(n => inPer(n.day) && (!state.staff || n.staff === state.staff));
-  const buys = []; for (const [, x] of B.by) { const f = x.v[0]; for (const p of x.pay) if (p.buy && inPer(p.day) && (!state.staff || p.staff === state.staff)) buys.push(Object.assign({ isNew: f.isNew && p.day <= f.day + 30 }, p)); }
-  const scope = state.store ? shortStore(state.store) : state.area || (fcSplit() ? '全エリア（直営）' : '全エリア');
+  const NS = B.news.filter(n => inPer(n.day) && sOk(n.staff));
+  const buys = []; for (const [, x] of B.by) { const f = x.v[0]; for (const p of x.pay) if (p.buy && inPer(p.day) && sOk(p.staff)) buys.push(Object.assign({ isNew: f.isNew && p.day <= f.day + 30 }, p)); }
+  const scope = teamMode() ? state.team || '全チーム' : state.store ? shortStore(state.store) : state.area || (fcSplit() ? '全エリア（直営）' : '全エリア');
   const nb = NS.filter(n => n.bought).length, ns = NS.reduce((a, n) => a + n.sales, 0), bs = buys.reduce((a, b) => a + b.price, 0);
   const chips = (list, cur, key) => list.map(([k, l]) => `<button class="chip" data-${key}="${k}" aria-pressed="${cur === k}">${l}</button>`).join('');
   let h = `<p class="guide">管理者とエリマネだけに見える画面です。${esc(scope)}${state.staff ? '・' + esc(state.staff) : ''}／${mon ? anaYmLabel(mon) + 'の1か月' : per === 'all' ? '入っているデータ全部' : md(fromDay) + '〜' + md(T)}</p>
@@ -2079,8 +2194,8 @@ function viewAna() {
   if (sec === 'new') {
     const months = [...new Set(NS.map(n => anaYm(n.day)))].sort().reverse();
     h += `<div class="card"><h2>新規と回数券の購入</h2><p>購入は初回から30日以内に回数券を買った人、新規売上は初回から30日以内の入金の合計です。</p>
-      <h3>スタッフ別</h3>${anaTable(['担当'].concat(NEW_HEAD.slice(1)), groupRows(NS, n => n.staff), newRow('合計', NS))}
-      ${state.store ? '' : `<h3>院別</h3>${anaTable(['院'].concat(NEW_HEAD.slice(1)), groupRows(NS, n => shortStore(n.store)), newRow('合計', NS))}`}
+      <h3>スタッフ別</h3>${anaTable(['担当'].concat(NEW_HEAD.slice(1)), groupRows(NS, n => whoLabel(n.staff)), newRow('合計', NS))}
+      ${teamMode() ? (state.team ? '' : `<h3>チーム別</h3>${anaTable(['チーム'].concat(NEW_HEAD.slice(1)), groupRows(NS, n => teamOfPerson(personOf(n.staff)) || 'チーム外'), newRow('合計', NS))}`) : state.store ? '' : `<h3>院別</h3>${anaTable(['院'].concat(NEW_HEAD.slice(1)), groupRows(NS, n => shortStore(n.store)), newRow('合計', NS))}`}
       ${months.length > 1 ? `<h3>月ごと</h3>${anaTable(['来院月'].concat(NEW_HEAD.slice(1)), months.map(k => newRow(anaYmLabel(k), NS.filter(n => anaYm(n.day) === k))), newRow('合計', NS))}` : ''}</div>`;
   } else if (sec === 'ticket') {
     const tk = [...new Set(buys.map(b => b.t))].sort((a, b) => (a[0] === b[0] ? Number(a.slice(1)) - Number(b.slice(1)) : a < b ? 1 : -1));
@@ -2089,7 +2204,7 @@ function viewAna() {
       ${anaTable(['回数券', '新規', '更新など', '合計件数', '金額', '金額の割合'], tk.map(t => trow(t, buys.filter(b => b.t === t))), trow('合計', buys))}</div>`;
   } else if (sec === 'wd') {
     const WD7 = [1, 2, 3, 4, 5, 6, 0], wdOf = d => dayToDate(d).getUTCDay();
-    const rs = B.all.filter(r => inPer(r.day) && (!state.staff || r.staff === state.staff)), vis = rs.filter(r => !r.deleted);
+    const rs = B.all.filter(r => inPer(r.day) && sOk(r.staff)), vis = rs.filter(r => !r.deleted);
     const row = w => { const x = rs.filter(r => wdOf(r.day) === w), v = x.filter(r => !r.deleted), days = new Set(v.map(r => r.day)).size, del = x.length - v.length, nw = NS.filter(n => wdOf(n.day) === w), b = nw.filter(n => n.bought).length;
       return [WD[w] + '曜', v.length, days ? Math.round(v.length / days * 10) / 10 : '—', nw.length, rateCell(b, nw.length), rateCell(del, x.length)]; };
     const tot = (() => { const days = new Set(vis.map(r => r.day)).size; return ['合計', vis.length, days ? Math.round(vis.length / days * 10) / 10 : '—', NS.length, rateCell(nb, NS.length), rateCell(rs.length - vis.length, rs.length)]; })();
@@ -2238,7 +2353,7 @@ function render() {
   if (state.tab === 'mem' && state.memFocus && state.memFocus.n) { const el = $('#fMem [name=' + state.memFocus.n + ']'); if (el) { el.focus(); if (state.memFocus.s !== null && state.memFocus.s !== undefined) { try { el.setSelectionRange(state.memFocus.s, state.memFocus.s); } catch (e) { /* 選べない欄もある */ } } else if (el.type === 'email') { const v = el.value; el.value = ''; el.value = v; } /* メール欄は、カーソルを最後に置き直す */ } state.memFocus = null; }
 }
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
+  const el = e.target.closest('[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
   const d = el.dataset;
   if (d.anaper) { state.anaPer = d.anaper; render(); }
   else if (d.anasec) { state.anaSec = d.anasec; render(); }
@@ -2255,6 +2370,8 @@ document.addEventListener('click', e => {
   else if (d.area !== undefined) { state.area = d.area; state.store = ''; state.staff = ''; rememberArea(); rememberWho(); renderChrome(); render(); }
   else if (d.store !== undefined) { state.store = d.store; state.staff = ''; rememberWho(); renderChrome(); render(); }
   else if (d.staff !== undefined) { state.staff = d.staff; rememberWho(); renderChrome(); render(); }
+  else if (d.team !== undefined) { state.team = d.team; state.staff = ''; renderChrome(); render(); }
+  else if (d.view !== undefined) { state.view = d.view; state.staff = ''; state.store = ''; state.team = ''; try { localStorage.setItem('raiin-view', d.view); } catch (e2) { /* 覚えられなくても動く */ } areaMemo.clear(); rebuild(); }
   else if (d.onlynew !== undefined) { state.onlyNew[d.ong] = d.onlynew === '1'; try { localStorage.setItem('raiin-onlynew', JSON.stringify(state.onlyNew)); } catch (err) { /* 覚えられなくても画面は動く */ } render(); }
   else if (d.tick) toggleToday(d.pid, d.tick);
   else if (d.ct) addContact(d.pid, d.ct);
@@ -2272,6 +2389,11 @@ document.addEventListener('click', e => {
     for (const p of ps) saveContacts(p, countedContacts(p).map(c => Object.assign({}, c)), `重複を整理しました（${n}件）。`);
   }
   else if (d.act === 'undo') { const u = state.undo; state.undo = null; if (u) u(); }
+  else if (d.act === 'saveTeams') {
+    const list = parseTeams($('#teamsText').value);
+    setTeams(Object.assign({}, state.teams, { list })); rebuild(); render();
+    enqueue(() => FB.set('config/teams', { list }, true).then(() => flash(`チームを保存しました（${list.length}チーム・${list.reduce((a, t) => a + t.members.length, 0)}人）。`), () => flash('チームを保存できませんでした。')));
+  }
   else if (d.act === 'saveAreas') {
     const list = parseAreas($('#areasText').value);
     state.areas = list; rebuild(); render();
@@ -2288,6 +2410,8 @@ document.addEventListener('keydown', e => { // 一覧の行はキーボードで
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset && t.dataset.alias !== undefined && isAdmin()) { const raw = t.dataset.alias; state.teams.alias[raw] = t.value; personMemo.clear(); enqueue(() => FB.set('config/teams', { alias: { [raw]: t.value } }, true).then(() => flash('名前の対応を保存しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
+  if (t.dataset && t.dataset.own !== undefined && isAdmin()) { const id = t.dataset.own; state.teams.own[id] = t.value; enqueue(() => FB.set('config/teams', { own: { [id]: t.value } }, true).then(() => flash(t.value ? `担当を${t.value}さんにしました。` : '担当を自動（最後の担当）に戻しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && t.dataset.anamonth !== undefined) { state.anaPer = t.value ? 'm:' + t.value : 'all'; render(); return; }
   if (t.id === 'file') { if (t.files.length) loadFiles([...t.files]); }
   else if (t.id === 'mig') { if (t.files.length) importMigration(t.files[0]); }

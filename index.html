@@ -313,6 +313,7 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .wktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px} .wktiles>div{background:rgba(255,255,255,.08);border-radius:10px;padding:8px 10px} .wktiles small{display:block;font-size:11px;opacity:.8} .wktiles b{font-size:16px}
 .wkhero .wkup{color:#9fd3a8} .wkhero .wkdn{color:#f2b8a8} .wkhero .wkok{color:#f5d27a}
 .wkbar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin:6px 0 10px} .wkbar i{display:block;height:100%;background:var(--ai);border-radius:999px}
+.wkgoal summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px} .wkgoal summary::-webkit-details-marker{display:none} .wkgoal summary h2{margin:0} .wkgoal summary h2::before{content:"▸ ";color:var(--sub);font-size:14px} .wkgoal[open] summary h2::before{content:"▾ "} .wksum{font-size:13px;color:var(--sub)} .wkgoal>p{margin:10px 0} table.wkgt td{vertical-align:middle} table.wkgt input{width:140px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:15px;text-align:right;background:var(--surface);color:var(--ink)} table.wkgt input:placeholder-shown{border-style:dashed}
 .wkgoal .wkform{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end} .wkform label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700} .wkform select,.wkform input{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)} .wkform input{width:170px}
 .wkhd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:18px 0 8px} .wkhd h2{margin:0;font-size:18px} .wkhd small{color:var(--sub)}
 .wkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;align-items:start}
@@ -739,7 +740,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/11-3';
+const APP_VER = '12/11-4';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -1015,7 +1016,7 @@ async function startData() {
   state.dbState = 'loading'; rebuild();
   unsubs.push(FB.watchList('fcset', list => { const m = {}; for (const x of list) m[x.id] = x.data || {}; state.fcSet = m; rebuild(); }, () => {}));
   unsubs.push(FB.watch('config/settings', (x, pending) => { if (pending) return; state.settings = Object.assign({}, DEFAULT_SETTINGS, x || {}); rebuild(); }, () => {}));
-  unsubs.push(FB.watch('config/weekly', (x, pending) => { if (pending) return; state.wkGoals = (x && x.goals) || {}; if (state.tab === 'wk') render(); }, () => {}));
+  unsubs.push(FB.watch('config/weekly', (x, pending) => { if (pending) return; state.wkGoals = (x && x.goals) || {}; const ae = document.activeElement; if (state.tab === 'wk' && !(ae && ae.dataset && ae.dataset.wkgoal !== undefined)) render(); }, () => {}));
   unsubs.push(FB.watch('config/teams', (x, pending) => { if (pending) return; setTeams(x); rebuild(); }, () => {}));
   unsubs.push(FB.watch('config/areas', (x, pending) => {
     if (pending) return;
@@ -2256,6 +2257,7 @@ function wkTeam() {
 }
 const canWk = () => isAdmin() && !!wkTeam();
 const ymOfDay = d => dayISO(d).slice(0, 7);
+const wkYmLabel = ym => `${ym.slice(0, 4)}年${+ym.slice(5)}月`;
 const ymDays = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
 const prevYm = ym => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 2, 1)); return d.toISOString().slice(0, 7); };
 /* 週の区切り：1〜7日／8〜14日／15〜21日／22〜28日／29日〜月末 */
@@ -2321,15 +2323,16 @@ function viewWeekly() {
   const noMatch = T.members.filter(m => !E_hasStaff(m));
   let h = `<p class="guide">${esc(T.name)}の週報です（試験中・いまは管理者だけに見えます）。院をまたいで、メンバーが担当した予約の会計で数えています。上の院やエリアの切り替えには関係ありません。</p>
   <div class="anactl"><div class="chips">${W.map(x => `<button class="chip" data-wkno="${x.no}" aria-pressed="${x.no === w.no}">第${x.no}週 <small>${md(x.from)}〜${md(x.to)}</small></button>`).join('')}</div>
-    <select class="anamon on" data-wkym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === w.ym ? ' selected' : ''}>${anaYmLabel(k)}</option>`).join('')}</select></div>
+    <select class="anamon on" data-wkym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === w.ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select></div>
   ${future ? '<p class="warnline">まだ始まっていない週です。</p>' : partial ? `<p class="hint">この週は途中です（CSVのデータは ${md(dataTo)} まで）。</p>` : ''}
   <section class="wkhero"><div class="wkhead"><div><small>チーム合計　目標達成率</small><b>${tr === null ? '—' : tr}<span>${tr === null ? '' : '%'}</span></b></div>
     <dl><div><dt>月の目標</dt><dd>${tm ? yen(tm) : '未入力'}</dd></div><div><dt>この週の目標（${w.days}日分）</dt><dd>${tg ? yen(tg) : '—'}</dd></div><div><dt>総売上</dt><dd>${yen(tot.total)}</dd></div><div><dt>目標GAP</dt><dd>${gapTxt(tot.total, tg)}</dd></div><div><dt>前週比</dt><dd>${diffTxt(tot.total, tot.prev)}</dd></div></dl></div>
     ${bar(tr)}<div class="wktiles">${rows(tot).map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></section>
-  <div class="card wkgoal"><h2>${anaYmLabel(w.ym)}の目標を入れる</h2><p>月の目標だけを入れると、週の目標は自動で出ます（${W.map(x => x.days + '日').join('・')}で割り振り）。前の週までに足りない分は、残りの週に上乗せされます。前倒しで達成していても下げません。</p>
-    <div class="wkform"><label>名前<select id="wkWho">${T.members.map(m => `<option${m === state.wkWho ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
-    <label>月の目標（円）<input id="wkAmt" type="number" inputmode="numeric" min="0" step="10000" placeholder="${state.wkWho && wkGoalOf(w.ym, state.wkWho) ? wkGoalOf(w.ym, state.wkWho) : '例 1200000'}"></label>
-    <button class="btn" data-act="wkSave">保存</button></div></div>
+  <details class="card wkgoal"${ms.some(m => !m.g.month) ? ' open' : ''}><summary><h2>${wkYmLabel(w.ym)}の目標</h2><span class="wksum">${ms.filter(m => m.g.month).length}/${ms.length}人 入力済み　チーム合計 ${tm ? yen(tm) : '—'}</span></summary>
+    <p>月の目標を入れると、週の目標は自動で出ます。前の週までに足りない分は残りの週に上乗せされます（前倒しで達成していても下げません）。入れた欄から出ると保存されます。</p>
+    <div class="anawrap"><table class="ana wkgt"><tr><th>名前</th><th class="r">月の目標（円）</th><th class="r">第${w.no}週の目標</th><th class="r">うち上乗せ</th></tr>
+    ${ms.map(m => `<tr><td>${esc(m.name)}${m.leader ? '<i class="ldr">リーダー</i>' : ''}</td><td class="r"><input type="number" inputmode="numeric" min="0" step="10000" data-wkgoal="${esc(m.name)}" value="${m.g.month || ''}" placeholder="未入力" aria-label="${esc(m.name)}さんの月の目標"></td><td class="r">${m.g.goal ? yen(m.g.goal) : '—'}</td><td class="r">${m.g.extra ? '+' + yen(m.g.extra) : '—'}</td></tr>`).join('')}
+    <tr class="tot"><td>チーム合計</td><td class="r">${tm ? yen(tm) : '—'}</td><td class="r">${tg ? yen(tg) : '—'}</td><td class="r"></td></tr></table></div></details>
   <div class="wkhd"><h2>メンバー</h2><small>並び順は自分の目標に対する達成率です。カードを押すと全部の項目が見られます。</small></div>
   <div class="wkgrid">${order.map((m, i) => `<details class="wkm"${state.wk.open === m.name ? ' open' : ''} data-wkopen="${esc(m.name)}"><summary>
     <div class="wkt"><span class="wkrk">${m.r === null ? '－' : i + 1}</span><b>${esc(m.name)}</b>${m.leader ? '<i class="ldr">リーダー</i>' : ''}${m.r !== null && m.r >= 100 ? '<span class="wkstar" role="img" aria-label="目標達成">★</span>' : ''}<span class="wkd">前週比 ${diffTxt(m.total, m.prev)}</span></div>
@@ -2514,12 +2517,6 @@ document.addEventListener('click', e => {
     for (const p of ps) saveContacts(p, countedContacts(p).map(c => Object.assign({}, c)), `重複を整理しました（${n}件）。`);
   }
   else if (d.act === 'undo') { const u = state.undo; state.undo = null; if (u) u(); }
-  else if (d.act === 'wkSave' && isAdmin()) {
-    const who = $('#wkWho').value, v = Math.round(Number($('#wkAmt').value)), ym = state.wk.ym; state.wkWho = who;
-    if (!$('#wkAmt').value || !Number.isFinite(v) || v < 0) { flash('月の目標を数字で入れてください（0で消せます）。'); return; }
-    state.wkGoals = Object.assign({}, state.wkGoals, { [ym]: Object.assign({}, state.wkGoals[ym] || {}, { [who]: v }) }); render();
-    enqueue(() => FB.set('config/weekly', { goals: { [ym]: { [who]: v } } }, true).then(() => flash(`${who}さんの${+ym.slice(5)}月の目標を${yen(v)}にしました。`), () => flash('保存できませんでした。')));
-  }
   else if (d.act === 'saveTeams') {
     const list = parseTeams($('#teamsText').value);
     setTeams(Object.assign({}, state.teams, { list })); rebuild(); render();
@@ -2545,7 +2542,14 @@ document.addEventListener('change', e => {
   if (t.dataset && t.dataset.alias !== undefined && isAdmin()) { const raw = t.dataset.alias; state.teams.alias[raw] = t.value; personMemo.clear(); enqueue(() => FB.set('config/teams', { alias: { [raw]: t.value } }, true).then(() => flash('名前の対応を保存しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && t.dataset.own !== undefined && isAdmin()) { const id = t.dataset.own; state.teams.own[id] = t.value; enqueue(() => FB.set('config/teams', { own: { [id]: t.value } }, true).then(() => flash(t.value ? `担当を${t.value}さんにしました。` : '担当を自動（最後の担当）に戻しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && t.dataset.wkym !== undefined) { state.wk = { ym: t.value, no: 1, open: '' }; render(); return; }
-  if (t.id === 'wkWho') { state.wkWho = t.value; render(); return; }
+  if (t.dataset && t.dataset.wkgoal !== undefined && isAdmin()) {
+    const who = t.dataset.wkgoal, ym = state.wk.ym, v = t.value === '' ? 0 : Math.round(Number(t.value));
+    if (!Number.isFinite(v) || v < 0) { flash('月の目標を数字で入れてください。'); return; }
+    if (v === wkGoalOf(ym, who)) return;
+    state.wkGoals = Object.assign({}, state.wkGoals, { [ym]: Object.assign({}, state.wkGoals[ym] || {}, { [who]: v }) }); render();
+    enqueue(() => FB.set('config/weekly', { goals: { [ym]: { [who]: v } } }, true).then(() => flash(v ? `${who}さんの${wkYmLabel(ym)}の目標を${yen(v)}にしました。` : `${who}さんの${wkYmLabel(ym)}の目標を消しました。`), () => flash('保存できませんでした。')));
+    return;
+  }
   if (t.dataset && t.dataset.anamonth !== undefined) { state.anaPer = t.value ? 'm:' + t.value : 'all'; render(); return; }
   if (t.id === 'file') { if (t.files.length) loadFiles([...t.files]); }
   else if (t.id === 'mig') { if (t.files.length) importMigration(t.files[0]); }

@@ -306,6 +306,13 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .addbox{margin:12px 0 4px} .addbox label{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap} .addbox input{flex:1;max-width:320px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:38px;font-size:15px;color:var(--ink)}
 #addres{display:grid;gap:2px;margin-top:6px;max-width:640px} .addhit{text-align:left;background:none;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:13px} .addhit:hover{background:var(--sunken)} .addhit small{color:var(--sub)}
 .outbox{margin-top:10px;font-size:13px} .outbox summary{cursor:pointer;color:var(--sub)}
+.bpk{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:0 0 6px} .bpk>div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px} .bpk small{display:block;font-size:11px;color:var(--sub)} .bpk b{font-size:20px}
+.bplist{display:flex;flex-direction:column;gap:6px} .bprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.bprow .slabel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1 1 220px;text-align:left} .bprow .slabel small{color:var(--sub);font-size:12px}
+.bpmid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex:1 1 200px} .bpgs small,.bppast{font-size:11px;color:var(--sub)}
+.bpst{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap} .bp-none{background:#FBEFD9;color:#7A5200} .bp-prop{background:var(--ai-weak);color:var(--ai)} .bp-no{background:var(--line);color:var(--sub)} .bp-buy{background:#DDF0E3;color:var(--tokiwa)}
+.bpbtns{display:flex;gap:6px;align-items:center} .bpbtns .mini{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer} .bpbtns .mini.on{background:var(--ai);border-color:var(--ai);color:#fff}
+table.bpd td{vertical-align:middle}
 .tabx{font-size:10px;margin-left:4px;color:var(--yamabuki)}
 .wkhero{background:#1F2F4A;color:#fff;border-radius:16px;padding:20px 22px;margin:0 0 14px} .wkhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px} .wkhead small{font-size:12px;opacity:.8} .wkhead>div>b{display:block;font-size:46px;line-height:1.1;font-weight:800} .wkhead>div>b span{font-size:20px;margin-left:2px}
 .wkhead dl{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0} .wkhead dt{font-size:12px;opacity:.8} .wkhead dd{margin:0;font-size:18px;font-weight:700}
@@ -372,6 +379,7 @@ details.mig{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;fo
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-tab="follow">患者さん一覧</button>
     <button role="tab" data-tab="renew">更新見込み</button>
+    <button role="tab" data-tab="bp">物販</button>
     <button role="tab" data-tab="csv" id="tabCsv">CSVを入れる</button>
     <button role="tab" data-tab="mem" id="tabMem" hidden>メンバー</button>
     <button role="tab" data-tab="ana" id="tabAna" hidden>分析</button>
@@ -758,7 +766,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/11-8';
+const APP_VER = '12/14-1';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -772,7 +780,7 @@ const ymd = n => { const d = dayToDate(n); return `${d.getUTCFullYear()}/${d.get
 let data = emptyData(), model;
 const state = { view: (() => { try { return localStorage.getItem('raiin-view') || 'area'; } catch (e) { return 'area'; } })(), team: '', teams: { list: [], alias: {}, own: {} }, tab: 'follow', staff: '', store: '', area: '', areas: [], asOfByStore: {}, single: '', storeList: [], calMode: 'attn', open: {}, month: null, asOf: todayDay(),
   settings: Object.assign({}, DEFAULT_SETTINGS), pace: {}, loadMsg: '', openId: null,
-  me: null, members: [], memEdit: null, areasAll: [], gate: 'loading', loadTotal: 0, loadDone: 0, dbState: 'loading', loadProg: '', contacts: {}, renewCall: {}, hidden: {}, plans: {}, onlyNew: {}, isOwner: false, canAdmin: true, canWrite: true, metaVersion: null, partIds: [], savedAt: null, saving: false, note: '', wk: null, wkGoals: {}, wkWho: '' };
+  me: null, members: [], memEdit: null, areasAll: [], gate: 'loading', loadTotal: 0, loadDone: 0, dbState: 'loading', loadProg: '', contacts: {}, renewCall: {}, hidden: {}, plans: {}, onlyNew: {}, isOwner: false, canAdmin: true, canWrite: true, metaVersion: null, partIds: [], savedAt: null, saving: false, note: '', bp: {}, bpv: null, wk: null, wkGoals: {}, wkWho: '' };
 
 /* ---- LINE・手紙の記録 ----
    院ごとに1つの文書（contacts/s-xxxx）に、{ p: { 顧客ID: [{d:'YYYY-MM-DD', m:'line'|'letter'}] } } で残す */
@@ -1002,7 +1010,7 @@ function savePace(id, days) {
 }
 
 /* 院ごとの LINE・手紙 と 来院ペース を1つにまとめる */
-const contactsBy = {}, paceBy = {}, callsBy = {}, hideBy = {}, planBy = {};
+const contactsBy = {}, paceBy = {}, callsBy = {}, hideBy = {}, planBy = {}, bpBy = {};
 function mergeSide() {
   const c = {}, p = {};
   for (const s of Object.keys(contactsBy)) for (const k of Object.keys(contactsBy[s])) if (Array.isArray(contactsBy[s][k])) c[k] = (c[k] || []).concat(contactsBy[s][k]);
@@ -1011,7 +1019,8 @@ function mergeSide() {
   const rc = {}; for (const s of Object.keys(callsBy)) for (const k of Object.keys(callsBy[s])) if (callsBy[s][k] && (!rc[k] || callsBy[s][k] > rc[k])) rc[k] = callsBy[s][k];
   const hd = {}; for (const s of Object.keys(hideBy)) for (const k of Object.keys(hideBy[s])) if (hideBy[s][k] && (!hd[k] || hideBy[s][k] > hd[k])) hd[k] = hideBy[s][k];
   const pl = {}; for (const s of Object.keys(planBy)) for (const k of Object.keys(planBy[s])) if (planBy[s][k] && typeof planBy[s][k] === 'object') pl[k] = Object.assign(pl[k] || {}, planBy[s][k]);
-  state.contacts = c; state.pace = p; state.renewCall = rc; state.hidden = hd; state.plans = pl;
+  const bp = {}; for (const s of Object.keys(bpBy)) for (const k of Object.keys(bpBy[s])) if (Array.isArray(bpBy[s][k]) && bpBy[s][k].length) bp[k] = (bp[k] || []).concat(bpBy[s][k]);
+  state.contacts = c; state.pace = p; state.renewCall = rc; state.hidden = hd; state.plans = pl; state.bp = bp;
 }
 
 /* ---- ログインと読み込み ---- */
@@ -1019,7 +1028,7 @@ let unsubs = [];
 const watched = new Set();
 function watchStore(s) {
   if (watched.has(s)) return; watched.add(s);
-  unsubs.push(FB.watch('contacts/' + s, x => { contactsBy[s] = (x && x.p) || {}; callsBy[s] = (x && x.r) || {}; hideBy[s] = (x && x.h) || {}; planBy[s] = (x && x.u) || {}; mergeSide(); rebuild(); }, () => {}));
+  unsubs.push(FB.watch('contacts/' + s, x => { contactsBy[s] = (x && x.p) || {}; callsBy[s] = (x && x.r) || {}; hideBy[s] = (x && x.h) || {}; planBy[s] = (x && x.u) || {}; bpBy[s] = (x && x.b) || {}; mergeSide(); rebuild(); }, () => {}));
   unsubs.push(FB.watch('pace/' + s, (x, pending) => { if (pending) return; paceBy[s] = (x && x.p) || {}; mergeSide(); rebuild(); }, () => {}));
 }
 function onMetas(list, first) {
@@ -1969,6 +1978,7 @@ function viewSet() {
     <table class="prices">${(() => { const pr = Object.assign({}, DEFAULT_PRICES, s.prices || {}); const types = [...new Set(Object.keys(pr).concat(model.patients.filter(p => p.tk && p.tk.known && /^[A-Z]+\d+$/.test(p.tk.type)).map(p => p.tk.type)))].sort((a, b) => a.replace(/\d+/, '').localeCompare(b.replace(/\d+/, '')) || parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, ''))); return types.map(t => `<tr><td>${esc(t)}</td><td class="r">¥ <input type="number" inputmode="numeric" min="0" step="500" value="${pr[t] || ''}" data-price="${esc(t)}" aria-label="${esc(t)}の金額" placeholder="未設定"${adm ? '' : ' disabled'}></td></tr>`).join(''); })()}</table>
   </div>
   ${adm ? teamsCardHTML() : ''}
+  ${adm ? bpCardHTML() : ''}
   <div class="card"><h2>エリアと院</h2><p>1行に1エリアで「エリア名：院名・院名…」と書きます。院名は、Quick Reserveの店舗名に入っている名前（千葉院など）にしてください。FCのエリアは、名前のうしろに「（FC）」を付けます（例：山田オーナー（FC）：○○院・△△院）。</p>
     <textarea id="areasText" rows="${Math.max(4, state.areas.length + 1)}" aria-label="エリアと院"${adm ? '' : ' disabled'}>${esc(state.areas.map(a => a.name + (a.fc ? '（FC）' : '') + '：' + a.stores.join('・')).join('\n'))}</textarea>
     ${adm ? '<p style="margin:10px 0 0"><button class="btn" data-act="saveAreas">エリアを保存</button></p>' : ''}
@@ -2079,7 +2089,7 @@ function openPatient(id, keep) {
   }
   $('#dlg').innerHTML = `${state.fromList !== null && state.fromList !== undefined && plists[state.fromList] ? '<button class="lk back" data-act="backList">← 一覧に戻る</button>' : ''}<div class="dh"><div><h2 id="dlgTitle">${esc(pname(p))}</h2><small>${p.name ? '顧客ID ' + esc(p.id) + '　' : ''}${esc(tanto(p))}</small><small>${esc(tline)}</small>${teamMode() ? `<label class="ownsel">担当 <select data-own="${esc(p.id)}"><option value="">自動（最後の担当：${esc(personOf(p.staff) || p.staff)}）</option>${state.teams.list.flatMap(t => t.members.map(m => `<option value="${esc(m)}"${state.teams.own[p.id] === m ? ' selected' : ''}>${esc(m)}（${esc(t.name)}）</option>`)).join('')}</select></label>` : ''}</div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
     <div class="db"><div class="say s-${p.status}"><b>${isHidden(p) ? '外した患者さん' : LABEL[p.status]}</b>　${esc(detail(p))}<button class="hidebtn" style="margin-left:10px" data-${isHidden(p) ? 'unhide' : 'hide'}="${esc(p.id)}">${isHidden(p) ? 'もとの一覧に戻す' : '一覧から外す'}</button></div>
-    ${ctHTML}${paceHTML}<h3>カレンダー</h3>${calendarsHTML(p)}
+    ${ctHTML}${p.tracked ? bpDialogHTML(p) : ''}${paceHTML}<h3>カレンダー</h3>${calendarsHTML(p)}
     <div class="cols2"><div><h3>来院の記録</h3><table><tr><th>日付</th><th>内容</th><th class="r">前回から</th></tr>${hist}</table></div>
     <div><h3>この先の目安</h3>${plan}</div></div></div>`;
   const dlg = $('#dlg'), top = dlg.scrollTop; if (!dlg.open) dlg.showModal(); dlg.scrollTop = keep ? top : 0;
@@ -2268,6 +2278,130 @@ function viewAna() {
     else h += `<div class="card"><h2>お客さんの層</h2>${note}${hasAttr ? tbl('年代', '年代', n => (n.attr[1] ? n.attr[1] + '代' : '未登録'), (a, b) => (a === '未登録') - (b === '未登録') || parseInt(a) - parseInt(b)) + tbl('性別', '性別', n => GENDER[n.attr[0]] || '未登録') : ''}</div>`;
   }
   return h;
+}
+/* ===== 物販ゾーン =====
+   提案の記録は院ごとの contacts/{院} に { b: { 顧客ID: [{ d:'YYYY-MM-DD', g: 商品名, r: 'k'(検討中)|'n'(見送り) }] } } で残す（LINE・手紙と同じ文書なのでルールの変更は要らない）
+   購入はCSVの精算アイテムの「物販」（区分3）から自動で出す。商品は設定の「物販の商品」で、品目名と結びつける。毎月1日に全員「未提案」から数え直す */
+const DEFAULT_BP = [{ n: 'ストレッチポール・リカバリーローラー', m: ['ストレッチポール', 'リカバリーローラー'] }];
+const BP_OTHER = 'その他の物販';
+const bpNorm = x => String(x || '').normalize('NFKC').replace(/[\s　]/g, '').toLowerCase();
+const bpProducts = () => { const l = state.settings.bp; return Array.isArray(l) && l.length ? l.filter(x => x && x.n) : DEFAULT_BP; };
+const bpGroupOf = name => { const n = bpNorm(name), f = bpProducts().find(x => (x.m || []).some(k => k && n.includes(bpNorm(k)))); return f ? f.n : BP_OTHER; };
+const BP_LABEL = { none: '未提案', prop: '提案済み（検討中）', no: '見送り', buy: '購入済み' };
+const bpOf = p => (state.bp[p.id] || []).filter(x => x && x.d && x.g);
+let bpMemo = null;
+function bpBuys() { // 顧客ID → 物販の購入 [{day, g, price, n}]
+  const key = model.asOf + '|' + JSON.stringify(bpProducts());
+  if (bpMemo && bpMemo.model === model && bpMemo.key === key) return bpMemo.map;
+  const acct = new Map(); for (const p of data.pay.values()) { const r = data.res.get(p.res); if (r && !r.deleted) acct.set(p.id, r); }
+  const map = new Map();
+  for (const i of data.items.values()) {
+    if (i.kind !== '3') continue; const r = acct.get(i.acct); if (!r || !r.cust) continue;
+    if (!map.has(r.cust)) map.set(r.cust, []); map.get(r.cust).push({ day: r.day, g: bpGroupOf(i.name), price: i.price || 0, n: i.name, staff: r.staff });
+  }
+  bpMemo = { model, key, map }; return map;
+}
+/* その月のステータス（商品を選んでいなければ、全商品をまとめて一番進んだもの） */
+function bpStatus(p, ym, g) {
+  const buys = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) === ym && (!g || b.g === g));
+  if (buys.length) return 'buy';
+  const pr = bpOf(p).filter(x => x.d.slice(0, 7) === ym && (!g || x.g === g)); if (!pr.length) return 'none';
+  const lastBy = {}; for (const x of pr.slice().sort((a, b) => a.d.localeCompare(b.d))) lastBy[x.g] = x.r;
+  return Object.values(lastBy).some(r => r !== 'n') ? 'prop' : 'no';
+}
+function bpPast(p, ym, g) { // その月より前の提案と購入の回数
+  const pr = bpOf(p).filter(x => x.d.slice(0, 7) < ym && (!g || x.g === g)).length;
+  const by = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) < ym && (!g || b.g === g)).length;
+  return { pr, by };
+}
+/* 対象：回数券・サブスクの既存の人（その月に初めて来た新規の人と、離反の人は入れない） */
+function bpTargets(ym) {
+  const f = toDay(ym + '-01');
+  return visible().filter(p => p.last && p.status !== 'away' && !(p.visits[0] && p.visits[0].isNew && ymOfDay(p.visits[0].day) === ym) && p.visits[0].day < f + ymDays(ym));
+}
+const bpDaysIn = (p, ym) => [...new Set(p.visits.map(v => v.day).concat(p.futures || [], p.booking && p.booking.unverified ? [p.booking.day] : []))].filter(d => ymOfDay(d) === ym).sort((a, b) => a - b);
+function bpSummary(ps, ym, g) {
+  const n = ps.length; let prop = 0, props = 0, buyP = 0, buys = 0, sales = 0;
+  for (const p of ps) {
+    const st = bpStatus(p, ym, g), pr = bpOf(p).filter(x => x.d.slice(0, 7) === ym && (!g || x.g === g));
+    const bl = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) === ym && (!g || b.g === g));
+    if (st !== 'none') prop++; if (st === 'buy') buyP++;
+    props += new Set(pr.map(x => x.d + '|' + x.g)).size; buys += bl.length; sales += bl.reduce((a, b) => a + b.price, 0);
+  }
+  return { n, prop, props, buyP, buys, sales };
+}
+function bpRecord(id, g, r) {
+  const p = model.patients.find(q => q.id === id); if (!p || !state.canWrite) return;
+  const d = dayISO(todayDay()), before = bpOf(p), list = before.filter(x => !(x.d === d && x.g === g)).concat(r ? [{ d, g, r }] : []);
+  state.bp[p.id] = list; rebuild();
+  const s = sid(p.store), undo = () => bpSave(p, before, '元に戻しました。');
+  bpSave(p, list, r ? `${pname(p)}さん：${g}を「${r === 'n' ? '見送り' : '提案した（検討中）'}」にしました。` : `${pname(p)}さん：今日の${g}の記録を消しました。`, undo);
+  for (const o of Object.keys(bpBy)) if (o !== s && Array.isArray(bpBy[o][p.id]) && bpBy[o][p.id].length) enqueue(() => FB.set('contacts/' + o, { b: { [p.id]: [] } }, true).catch(() => {}));
+}
+function bpSave(p, list, msg, undo) {
+  state.bp[p.id] = list; rebuild();
+  enqueue(() => FB.set('contacts/' + sid(p.store), { b: { [p.id]: list } }, true)
+    .then(() => flash(msg, undo), () => { flash('記録できませんでした。通信状態を確認して、もう一度押してください。'); rebuild(); }));
+}
+const bpChip = st => `<span class="bpst bp-${st}">${BP_LABEL[st]}</span>`;
+function bpButtons(p, ym, g) {
+  if (!state.canWrite || ym !== ymOfDay(todayDay())) return '';
+  const d = dayISO(todayDay()), today = bpOf(p).find(x => x.d === d && x.g === g), pid = esc(p.id), gg = esc(g);
+  return `<span class="bpbtns"><button class="mini${today && today.r === 'k' ? ' on' : ''}" data-bp="k" data-pid="${pid}" data-g="${gg}">提案した</button><button class="mini${today && today.r === 'n' ? ' on' : ''}" data-bp="n" data-pid="${pid}" data-g="${gg}">見送り</button>${today ? `<button class="lk" data-bp="" data-pid="${pid}" data-g="${gg}">取り消す</button>` : ''}</span>`;
+}
+function viewBp() {
+  const today = todayDay(), nowYm = ymOfDay(today);
+  if (!state.bpv) state.bpv = { ym: nowYm, g: '', sec: 'list' };
+  const V = state.bpv, ym = V.ym, P = bpProducts().map(x => x.n);
+  if (V.g && !P.includes(V.g)) V.g = '';
+  const months = [nowYm]; for (let i = 0; i < 5; i++) months.push(prevYm(months[months.length - 1]));
+  const tg = bpTargets(ym), mine = tg.filter(pStaffOk), S = bpSummary(mine, ym, V.g);
+  const rate = (a, b) => (b ? Math.round(a / b * 1000) / 10 + '%' : '—');
+  let h = `<p class="guide">物販の提案と購入を、患者さんごとに見られます。購入はCSVから自動で付き、提案は「提案した」「見送り」を押して残します。毎月1日に全員「未提案」から数え直します。対象は回数券・サブスクの既存の患者さんです（その月の新規と離反の人は入りません）。</p>
+  <div class="anactl"><div class="chips"><button class="chip" data-bpg="" aria-pressed="${!V.g}">全商品</button>${P.map(n => `<button class="chip" data-bpg="${esc(n)}" aria-pressed="${V.g === n}">${esc(n)}</button>`).join('')}</div>
+  <select class="anamon on" data-bpym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select></div>
+  <div class="kpis bpk"><div><small>担当の患者さん</small><b>${S.n}人</b></div><div><small>提案実施率</small><b>${rate(S.prop, S.n)}</b><small>${S.prop}人に提案</small></div><div><small>提案数</small><b>${S.props}件</b></div>
+    <div><small>購入率</small><b>${rate(S.buyP, S.prop)}</b><small>提案した人のうち</small></div><div><small>購入数</small><b>${S.buys}個</b></div><div><small>物販の売上</small><b>${yen(S.sales)}</b></div></div>
+  <div class="chips" style="margin:6px 0 10px"><button class="chip" data-bpsec="list" aria-pressed="${V.sec === 'list'}">提案リスト（${wkYmLabel(ym)}に予約がある人）</button><button class="chip" data-bpsec="all" aria-pressed="${V.sec === 'all'}">担当の全員</button>${state.staff ? '' : `<button class="chip" data-bpsec="staff" aria-pressed="${V.sec === 'staff'}">スタッフ別</button>`}</div>`;
+  if (V.sec === 'staff' && !state.staff) {
+    const by = new Map(); for (const p of tg) { const k = teamMode() ? personP(p) || p.staff : p.staff; if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+    const rows = [...by.entries()].map(([k, ps]) => [k, bpSummary(ps, ym, V.g)]).sort((a, b) => b[1].prop / (b[1].n || 1) - a[1].prop / (a[1].n || 1) || b[1].n - a[1].n);
+    h += `<div class="anawrap"><table class="ana"><tr><th>担当</th><th class="r">患者さん</th><th>提案実施率</th><th class="r">提案数</th><th>購入率</th><th class="r">購入数</th><th class="r">売上</th></tr>
+      ${rows.map(([k, x]) => `<tr><td><button class="lk" data-staff="${esc(k)}">${esc(k)}</button></td><td class="r">${x.n}</td><td>${rateCell(x.prop, x.n)}</td><td class="r">${x.props}</td><td>${rateCell(x.buyP, x.prop)}</td><td class="r">${x.buys}</td><td class="r">${yen(x.sales)}</td></tr>`).join('')}</table></div>`;
+    return h;
+  }
+  const ORD = { none: 0, prop: 1, no: 2, buy: 3 };
+  let ps = mine.map(p => ({ p, st: bpStatus(p, ym, V.g), days: bpDaysIn(p, ym) }));
+  if (V.sec === 'list') ps = ps.filter(x => x.days.length);
+  const nextOf = x => x.days.find(d => d >= today) ?? Infinity;
+  ps.sort((a, b) => ORD[a.st] - ORD[b.st] || nextOf(a) - nextOf(b) || (b.days.slice(-1)[0] || 0) - (a.days.slice(-1)[0] || 0));
+  const cnt = st => ps.filter(x => x.st === st).length;
+  h += `<p class="hint">${ps.length}人：${['none', 'prop', 'no', 'buy'].map(s => `${BP_LABEL[s]} ${cnt(s)}人`).join('・')}${V.g ? '' : '　（記録は商品を選ぶと押せます）'}</p>`;
+  if (!ps.length) return h + '<p class="empty">対象の患者さんはいません。</p>';
+  h += `<div class="bplist">${ps.slice(0, 400).map(({ p, st, days }) => {
+    const nx = days.find(d => d >= today), past = bpPast(p, ym, V.g);
+    const dayTxt = V.sec === 'list' ? (nx !== undefined ? `予約 ${mdw(nx)}` : `来院 ${md(days[days.length - 1])}`) : (nx !== undefined ? `次回 ${mdw(nx)}` : `最後の来院 ${md(p.last.day)}`);
+    const per = V.g ? '' : `<span class="bpgs">${P.map(g => { const s2 = bpStatus(p, ym, g); return s2 === 'none' ? '' : `<small>${esc(g)}：${BP_LABEL[s2]}</small>`; }).join('')}</span>`;
+    return `<div class="bprow"><button class="slabel" data-id="${esc(p.id)}"><span class="nm">${esc(pname(p))}</span><small>${esc(tanto(p))}・${dayTxt}</small></button>
+      <span class="bpmid">${bpChip(st)}${per}${past.pr || past.by ? `<small class="bppast">これまで 提案${past.pr}回・購入${past.by}回</small>` : ''}</span>${V.g ? bpButtons(p, ym, V.g) : ''}</div>`;
+  }).join('')}</div>${ps.length > 400 ? `<p class="hint">ほか${ps.length - 400}人（担当者や院で絞ってください）</p>` : ''}`;
+  return h;
+}
+/* 患者さんの画面に出す物販の欄 */
+function bpDialogHTML(p) {
+  const ym = ymOfDay(todayDay()), P = bpProducts().map(x => x.n);
+  const buys = (bpBuys().get(p.id) || []).slice().sort((a, b) => b.day - a.day), log = bpOf(p).slice().sort((a, b) => b.d.localeCompare(a.d));
+  return `<h3>物販</h3><table class="ctlog bpd">${P.map(g => `<tr><td>${esc(g)}</td><td>${bpChip(bpStatus(p, ym, g))}</td><td class="r">${bpButtons(p, ym, g)}</td></tr>`).join('')}</table>
+    ${buys.length || log.length ? `<p class="note" style="margin-top:6px">${log.slice(0, 6).map(x => `${md(toDay(x.d))} ${esc(x.g)} ${x.r === 'n' ? '見送り' : '提案'}`).concat(buys.slice(0, 6).map(b => `${md(b.day)} ${esc(b.n)} 購入`)).join('／')}</p>` : ''}
+    ${state.canWrite ? '' : '<p class="note">このアカウントは「見るだけ」の権限なので、記録できません。</p>'}`;
+}
+function bpCardHTML() {
+  const txt = bpProducts().map(x => x.n + '：' + (x.m || []).join('、')).join('\n');
+  const names = new Map(); for (const l of bpBuys().values()) for (const b of l) names.set(b.n, b.g);
+  return `<div class="card"><h2>物販の商品</h2><p>1行に1商品で「商品名：CSVの品目名、品目名…」と書きます。品目名は一部だけでも結びつきます（「リカバリーローラー」なら「リカバリーローラー (社割)」も入ります）。</p>
+    <textarea id="bpText" rows="${Math.max(3, bpProducts().length + 1)}" aria-label="物販の商品">${esc(txt)}</textarea>
+    <p style="margin:10px 0 0"><button class="btn" data-act="saveBp">商品を保存</button></p>
+    ${names.size ? `<p class="note" style="margin-top:8px">CSVに出てきた物販の品目名：${[...names].map(([n, g]) => esc(n) + (g === BP_OTHER ? '<b>（どの商品にも入っていません）</b>' : '')).join('、')}</p>` : ''}</div>`;
 }
 /* ===== 週報（チーム西山）。いまは管理者だけ。数字はCSVから、月の目標だけ手で入れる =====
    目標は config/weekly に { goals: { 'YYYY-MM': { メンバー名: 金額 } } } で残す */
@@ -2528,12 +2662,15 @@ function keepMemDraft() {
 function render() {
   const v = $('#view');
   if (state.tab === 'mem') { const ae = document.activeElement, keep = ae && ae.closest && ae.closest('#fMem') ? { n: ae.name, s: ae.selectionStart } : null; keepMemDraft(); state.memFocus = keep; } plists = [];
-  v.innerHTML = state.tab === 'follow' ? viewFollow() : state.tab === 'cal' ? viewCal() : state.tab === 'renew' ? viewRenew() : state.tab === 'csv' ? viewCsv() : state.tab === 'mem' ? viewMembers() : state.tab === 'ana' ? viewAna() : state.tab === 'wk' ? viewWeekly() : viewSet();
+  v.innerHTML = state.tab === 'follow' ? viewFollow() : state.tab === 'cal' ? viewCal() : state.tab === 'renew' ? viewRenew() : state.tab === 'csv' ? viewCsv() : state.tab === 'mem' ? viewMembers() : state.tab === 'ana' ? viewAna() : state.tab === 'wk' ? viewWeekly() : state.tab === 'bp' ? viewBp() : viewSet();
   if (state.tab === 'mem' && state.memFocus && state.memFocus.n) { const el = $('#fMem [name=' + state.memFocus.n + ']'); if (el) { el.focus(); if (state.memFocus.s !== null && state.memFocus.s !== undefined) { try { el.setSelectionRange(state.memFocus.s, state.memFocus.s); } catch (e) { /* 選べない欄もある */ } } else if (el.type === 'email') { const v = el.value; el.value = ''; el.value = v; } /* メール欄は、カーソルを最後に置き直す */ } state.memFocus = null; }
 }
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-wkno],[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
+  const el = e.target.closest('[data-bp],[data-bpg],[data-bpsec],[data-wkno],[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
   const d = el.dataset;
+  if (d.bp !== undefined && d.pid) { bpRecord(d.pid, d.g, d.bp); if (state.openId === d.pid && $('#dlg').open) openPatient(d.pid, true); render(); return; }
+  if (d.bpg !== undefined) { state.bpv.g = d.bpg; render(); return; }
+  if (d.bpsec) { state.bpv.sec = d.bpsec; render(); return; }
   if (d.wkno) { state.wk.no = Number(d.wkno); state.wk.open = ''; render(); }
   else if (d.anaper) { state.anaPer = d.anaper; render(); }
   else if (d.anasec) { state.anaSec = d.anasec; render(); }
@@ -2569,6 +2706,11 @@ document.addEventListener('click', e => {
     for (const p of ps) saveContacts(p, countedContacts(p).map(c => Object.assign({}, c)), `重複を整理しました（${n}件）。`);
   }
   else if (d.act === 'undo') { const u = state.undo; state.undo = null; if (u) u(); }
+  else if (d.act === 'saveBp' && isAdmin()) {
+    const list = $('#bpText').value.split(/\n/).map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.+?)[：:](.*)$/); const n = (m ? m[1] : l).trim(); return { n, m: (m ? m[2] : n).split(/[、,，・\/／]/).map(x => x.trim()).filter(Boolean) }; }).filter(x => x.n);
+    if (!list.length) { flash('商品を1つ以上書いてください。'); return; }
+    state.settings = Object.assign({}, state.settings, { bp: list }); saveSettings(); render();
+  }
   else if (d.act === 'saveTeams') {
     const list = parseTeams($('#teamsText').value);
     setTeams(Object.assign({}, state.teams, { list })); rebuild(); render();
@@ -2593,6 +2735,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.alias !== undefined && isAdmin()) { const raw = t.dataset.alias; state.teams.alias[raw] = t.value; personMemo.clear(); enqueue(() => FB.set('config/teams', { alias: { [raw]: t.value } }, true).then(() => flash('名前の対応を保存しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && t.dataset.own !== undefined && isAdmin()) { const id = t.dataset.own; state.teams.own[id] = t.value; enqueue(() => FB.set('config/teams', { own: { [id]: t.value } }, true).then(() => flash(t.value ? `担当を${t.value}さんにしました。` : '担当を自動（最後の担当）に戻しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
+  if (t.dataset && t.dataset.bpym !== undefined) { state.bpv.ym = t.value; render(); return; }
   if (t.dataset && t.dataset.wkym !== undefined) { state.wk = { ym: t.value, no: 1, open: '' }; render(); return; }
   if (t.dataset && t.dataset.wkgoal !== undefined && isAdmin()) {
     const who = t.dataset.wkgoal, ym = state.wk.ym, v = t.value === '' ? 0 : Math.round(Number(t.value));

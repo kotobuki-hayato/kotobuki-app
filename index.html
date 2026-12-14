@@ -311,7 +311,7 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .bprow .slabel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1 1 220px;text-align:left} .bprow .slabel small{color:var(--sub);font-size:12px}
 .bpmid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex:1 1 200px} .bpgs small,.bppast{font-size:11px;color:var(--sub)}
 .bpst{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap} .bp-none{background:#FBEFD9;color:#7A5200} .bp-prop{background:var(--ai-weak);color:var(--ai)} .bp-no{background:var(--line);color:var(--sub)} .bp-buy{background:#DDF0E3;color:var(--tokiwa)}
-.bpbtns{display:flex;gap:6px;align-items:center} .bpbtns .mini{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer} .bpbtns .mini.on{background:var(--ai);border-color:var(--ai);color:#fff}
+.bpbtns{display:flex;gap:6px;align-items:center} .bpgl{font-size:11px;color:var(--sub);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .bpbtns .mini{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer} .bpbtns .mini.on{background:var(--ai);border-color:var(--ai);color:#fff}
 table.bpd td{vertical-align:middle}
 .tabx{font-size:10px;margin-left:4px;color:var(--yamabuki)}
 .wkhero{background:#1F2F4A;color:#fff;border-radius:16px;padding:20px 22px;margin:0 0 14px} .wkhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px} .wkhead small{font-size:12px;opacity:.8} .wkhead>div>b{display:block;font-size:46px;line-height:1.1;font-weight:800} .wkhead>div>b span{font-size:20px;margin-left:2px}
@@ -766,7 +766,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/14-1';
+const APP_VER = '12/14-2';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2344,10 +2344,10 @@ function bpSave(p, list, msg, undo) {
     .then(() => flash(msg, undo), () => { flash('記録できませんでした。通信状態を確認して、もう一度押してください。'); rebuild(); }));
 }
 const bpChip = st => `<span class="bpst bp-${st}">${BP_LABEL[st]}</span>`;
-function bpButtons(p, ym, g) {
+function bpButtons(p, ym, g, label) {
   if (!state.canWrite || ym !== ymOfDay(todayDay())) return '';
   const d = dayISO(todayDay()), today = bpOf(p).find(x => x.d === d && x.g === g), pid = esc(p.id), gg = esc(g);
-  return `<span class="bpbtns"><button class="mini${today && today.r === 'k' ? ' on' : ''}" data-bp="k" data-pid="${pid}" data-g="${gg}">提案した</button><button class="mini${today && today.r === 'n' ? ' on' : ''}" data-bp="n" data-pid="${pid}" data-g="${gg}">見送り</button>${today ? `<button class="lk" data-bp="" data-pid="${pid}" data-g="${gg}">取り消す</button>` : ''}</span>`;
+  return `<span class="bpbtns">${label ? `<small class="bpgl">${esc(g)}</small>` : ''}<button class="mini${today && today.r === 'k' ? ' on' : ''}" data-bp="k" data-pid="${pid}" data-g="${gg}">提案した</button><button class="mini${today && today.r === 'n' ? ' on' : ''}" data-bp="n" data-pid="${pid}" data-g="${gg}">見送り</button>${today ? `<button class="lk" data-bp="" data-pid="${pid}" data-g="${gg}">取り消す</button>` : ''}</span>`;
 }
 function viewBp() {
   const today = todayDay(), nowYm = ymOfDay(today);
@@ -2375,15 +2375,19 @@ function viewBp() {
   if (V.sec === 'list') ps = ps.filter(x => x.days.length);
   const nextOf = x => x.days.find(d => d >= today) ?? Infinity;
   ps.sort((a, b) => ORD[a.st] - ORD[b.st] || nextOf(a) - nextOf(b) || (b.days.slice(-1)[0] || 0) - (a.days.slice(-1)[0] || 0));
+  /* 押したたびに行が動くと押しにくいので、同じ見かたのあいだは並び順を変えない */
+  const okey = [ym, V.g, V.sec, state.area, state.store, state.staff, state.team, state.view].join('|');
+  if (V.okey === okey && V.ord) { const ix = new Map(V.ord.map((id, i) => [id, i])); ps.sort((a, b) => (ix.has(a.p.id) ? ix.get(a.p.id) : 1e9) - (ix.has(b.p.id) ? ix.get(b.p.id) : 1e9)); }
+  V.okey = okey; V.ord = ps.map(x => x.p.id);
   const cnt = st => ps.filter(x => x.st === st).length;
-  h += `<p class="hint">${ps.length}人：${['none', 'prop', 'no', 'buy'].map(s => `${BP_LABEL[s]} ${cnt(s)}人`).join('・')}${V.g ? '' : '　（記録は商品を選ぶと押せます）'}</p>`;
+  h += `<p class="hint">${ps.length}人：${['none', 'prop', 'no', 'buy'].map(s => `${BP_LABEL[s]} ${cnt(s)}人`).join('・')}</p>`;
   if (!ps.length) return h + '<p class="empty">対象の患者さんはいません。</p>';
   h += `<div class="bplist">${ps.slice(0, 400).map(({ p, st, days }) => {
     const nx = days.find(d => d >= today), past = bpPast(p, ym, V.g);
     const dayTxt = V.sec === 'list' ? (nx !== undefined ? `予約 ${mdw(nx)}` : `来院 ${md(days[days.length - 1])}`) : (nx !== undefined ? `次回 ${mdw(nx)}` : `最後の来院 ${md(p.last.day)}`);
-    const per = V.g ? '' : `<span class="bpgs">${P.map(g => { const s2 = bpStatus(p, ym, g); return s2 === 'none' ? '' : `<small>${esc(g)}：${BP_LABEL[s2]}</small>`; }).join('')}</span>`;
+    const per = V.g || P.length < 2 ? '' : `<span class="bpgs">${P.map(g => { const s2 = bpStatus(p, ym, g); return s2 === 'none' ? '' : `<small>${esc(g)}：${BP_LABEL[s2]}</small>`; }).join('')}</span>`;
     return `<div class="bprow"><button class="slabel" data-id="${esc(p.id)}"><span class="nm">${esc(pname(p))}</span><small>${esc(tanto(p))}・${dayTxt}</small></button>
-      <span class="bpmid">${bpChip(st)}${per}${past.pr || past.by ? `<small class="bppast">これまで 提案${past.pr}回・購入${past.by}回</small>` : ''}</span>${V.g ? bpButtons(p, ym, V.g) : ''}</div>`;
+      <span class="bpmid">${bpChip(st)}${(V.g ? [V.g] : P).map(g => bpButtons(p, ym, g, !V.g && P.length > 1)).join('')}${per}${past.pr || past.by ? `<small class="bppast">これまで 提案${past.pr}回・購入${past.by}回</small>` : ''}</span></div>`;
   }).join('')}</div>${ps.length > 400 ? `<p class="hint">ほか${ps.length - 400}人（担当者や院で絞ってください）</p>` : ''}`;
   return h;
 }

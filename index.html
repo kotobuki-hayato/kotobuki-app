@@ -770,7 +770,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/16-2';
+const APP_VER = '12/16-3';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2313,10 +2313,10 @@ function bpStatus(p, ym, g) {
   const lastBy = {}; for (const x of pr.slice().sort((a, b) => a.d.localeCompare(b.d))) lastBy[x.g] = x.r;
   return Object.values(lastBy).some(r => r !== 'n') ? 'prop' : 'no';
 }
-function bpPast(p, ym, g) { // その月より前の提案と購入の回数
+function bpPast(p, ym, g) { // その月より前の提案と購入の回数（最後に買った日も）
   const pr = bpOf(p).filter(x => x.d.slice(0, 7) < ym && (!g || x.g === g)).length;
-  const by = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) < ym && (!g || b.g === g)).length;
-  return { pr, by };
+  const bl = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) < ym && (!g || b.g === g)).sort((a, b) => a.day - b.day);
+  return { pr, by: bl.length, last: bl.length ? bl[bl.length - 1].day : null };
 }
 /* 対象：回数券・サブスクの既存の人（その月に初めて来た新規の人と、離反の人は入れない） */
 function bpTargets(ym) {
@@ -2391,7 +2391,7 @@ function viewBp() {
     const dayTxt = V.sec === 'list' ? (nx !== undefined ? `予約 ${mdw(nx)}` : `来院 ${md(days[days.length - 1])}`) : (nx !== undefined ? `次回 ${mdw(nx)}` : `最後の来院 ${md(p.last.day)}`);
     const per = V.g || P.length < 2 ? '' : `<span class="bpgs">${P.map(g => { const s2 = bpStatus(p, ym, g); return s2 === 'none' ? '' : `<small>${esc(g)}：${BP_LABEL[s2]}</small>`; }).join('')}</span>`;
     return `<div class="bprow"><button class="slabel" data-id="${esc(p.id)}"><span class="nm">${esc(pname(p))}</span><small>${esc(tanto(p))}・${dayTxt}</small></button>
-      <span class="bpmid">${bpChip(st)}${(V.g ? [V.g] : P).map(g => bpButtons(p, ym, g, !V.g && P.length > 1)).join('')}${per}${past.pr || past.by ? `<small class="bppast">これまで 提案${past.pr}回・購入${past.by}回</small>` : ''}</span></div>`;
+      <span class="bpmid">${bpChip(st)}${(V.g ? [V.g] : P).map(g => bpButtons(p, ym, g, !V.g && P.length > 1)).join('')}${per}${past.pr || past.by ? `<small class="bppast">先月まで：提案${past.pr}回・購入${past.by}回${past.last !== null ? `（最後 ${md(past.last)}）` : ''}</small>` : ''}</span></div>`;
   }).join('')}</div>${ps.length > 400 ? `<p class="hint">ほか${ps.length - 400}人（担当者や院で絞ってください）</p>` : ''}`;
   return h;
 }

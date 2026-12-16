@@ -766,7 +766,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/14-2';
+const APP_VER = '12/16-1';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2783,12 +2783,19 @@ function setValue(k, v) {
   else { state.settings[k] = v; saveSettings(); }
   model = buildModel(data, state.settings, state.asOf, state.pace, state.asOfByStore);
 }
-document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#drop'); if (z) { e.preventDefault(); z.classList.add('on'); } });
-document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#drop'); if (z) z.classList.remove('on'); });
+/* CSVのドラッグ＆ドロップ：枠の上でなくても、「CSVを入れる」の画面ならどこに落としても読み込む（ほかの画面では、ブラウザがファイルを開いてしまわないよう止めるだけ） */
+const hasFiles = e => !!(e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files'));
+const dropZone = () => $('#drop');
+let dragDepth = 0;
+document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; const z = dropZone(); if (z && state.tab === 'csv') z.classList.add('on'); });
+document.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = state.tab === 'csv' && dropZone() ? 'copy' : 'none'; });
+document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { const z = dropZone(); if (z) z.classList.remove('on'); } });
 document.addEventListener('drop', e => {
-  const z = e.target.closest && e.target.closest('#drop'); if (!z) return;
-  e.preventDefault(); z.classList.remove('on');
-  if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]);
+  if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; const z = dropZone(); if (z) z.classList.remove('on');
+  if (state.tab !== 'csv' || !z) { flash('CSVは「CSVを入れる」の画面に落としてください。'); return; }
+  const fs = [...e.dataTransfer.files].filter(f => /\.csv$/i.test(f.name) || /csv|excel|text/.test(f.type));
+  if (!fs.length) { flash('CSVファイルが見つかりませんでした。Quick Reserveから出力したCSVを落としてください。'); return; }
+  loadFiles(fs);
 });
 document.addEventListener('toggle', e => { const g = e.target.dataset && e.target.dataset.g; if (g) { state.open[g] = e.target.open; const oc = e.target.querySelector(':scope > summary .oc'); if (oc) oc.textContent = e.target.open ? '閉じる' : '開く'; } }, true);
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (state.tab === 'cal') render(); }, 150); });

@@ -770,7 +770,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/16-3';
+const APP_VER = '12/16-4';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2093,7 +2093,7 @@ function openPatient(id, keep) {
   }
   $('#dlg').innerHTML = `${state.fromList !== null && state.fromList !== undefined && plists[state.fromList] ? '<button class="lk back" data-act="backList">← 一覧に戻る</button>' : ''}<div class="dh"><div><h2 id="dlgTitle">${esc(pname(p))}</h2><small>${p.name ? '顧客ID ' + esc(p.id) + '　' : ''}${esc(tanto(p))}</small><small>${esc(tline)}</small>${teamMode() ? `<label class="ownsel">担当 <select data-own="${esc(p.id)}"><option value="">自動（最後の担当：${esc(personOf(p.staff) || p.staff)}）</option>${state.teams.list.flatMap(t => t.members.map(m => `<option value="${esc(m)}"${state.teams.own[p.id] === m ? ' selected' : ''}>${esc(m)}（${esc(t.name)}）</option>`)).join('')}</select></label>` : ''}</div><button class="x" data-act="close" aria-label="閉じる">×</button></div>
     <div class="db"><div class="say s-${p.status}"><b>${isHidden(p) ? '外した患者さん' : LABEL[p.status]}</b>　${esc(detail(p))}<button class="hidebtn" style="margin-left:10px" data-${isHidden(p) ? 'unhide' : 'hide'}="${esc(p.id)}">${isHidden(p) ? 'もとの一覧に戻す' : '一覧から外す'}</button></div>
-    ${ctHTML}${p.tracked ? bpDialogHTML(p) : ''}${paceHTML}<h3>カレンダー</h3>${calendarsHTML(p)}
+    ${ctHTML}${p.last ? bpDialogHTML(p) : ''}${paceHTML}<h3>カレンダー</h3>${calendarsHTML(p)}
     <div class="cols2"><div><h3>来院の記録</h3><table><tr><th>日付</th><th>内容</th><th class="r">前回から</th></tr>${hist}</table></div>
     <div><h3>この先の目安</h3>${plan}</div></div></div>`;
   const dlg = $('#dlg'), top = dlg.scrollTop; if (!dlg.open) dlg.showModal(); dlg.scrollTop = keep ? top : 0;
@@ -2318,10 +2318,20 @@ function bpPast(p, ym, g) { // その月より前の提案と購入の回数（�
   const bl = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) < ym && (!g || b.g === g)).sort((a, b) => a.day - b.day);
   return { pr, by: bl.length, last: bl.length ? bl[bl.length - 1].day : null };
 }
-/* 対象：回数券・サブスクの既存の人（その月に初めて来た新規の人と、離反の人は入れない） */
+/* 対象：回数券・サブスクの既存の人（アプリの追いかけ対象の期間より前に買った回数券の人も入れる）。その月の新規と離反の人は入れない。
+   ただし、その月に提案した人・買った人は、条件に関係なく必ず入れる（一覧と上の数字がずれないように） */
 function bpTargets(ym) {
-  const f = toDay(ym + '-01');
-  return visible().filter(p => p.last && p.status !== 'away' && !(p.visits[0] && p.visits[0].isNew && ymOfDay(p.visits[0].day) === ym) && p.visits[0].day < f + ymDays(ym));
+  const f = toDay(ym + '-01'), end = f + ymDays(ym) - 1, away = (state.settings.awayDays || 60);
+  const acted = p => bpOf(p).some(x => x.d.slice(0, 7) === ym) || (bpBuys().get(p.id) || []).some(b => ymOfDay(b.day) === ym);
+  return model.patients.filter(p => {
+    if (!p.last || isHidden(p) || !inArea(p.store, state.area) || (state.store && p.store !== state.store) || !pScopeOk(p)) return false;
+    if (acted(p)) return true;
+    if (!(p.tk || p.sub)) return false;
+    if (p.visits[0] && p.visits[0].isNew && ymOfDay(p.visits[0].day) === ym) return false; // その月の新規
+    if (p.visits[0].day > end) return false;
+    const lastBy = p.visits.filter(v => v.day <= end).pop(), inMonth = bpDaysIn(p, ym).length;
+    return inMonth > 0 || (lastBy && Math.min(end, p.asOf) - lastBy.day <= away); // 離反（最後の来院から日が空きすぎ）の人は入れない
+  });
 }
 const bpDaysIn = (p, ym) => [...new Set(p.visits.map(v => v.day).concat(p.futures || [], p.booking && p.booking.unverified ? [p.booking.day] : []))].filter(d => ymOfDay(d) === ym).sort((a, b) => a - b);
 function bpSummary(ps, ym, g) {
@@ -2361,7 +2371,7 @@ function viewBp() {
   const months = [nowYm]; for (let i = 0; i < 5; i++) months.push(prevYm(months[months.length - 1]));
   const tg = bpTargets(ym), mine = tg.filter(pStaffOk), S = bpSummary(mine, ym, V.g);
   const rate = (a, b) => (b ? Math.round(a / b * 1000) / 10 + '%' : '—');
-  let h = `<p class="guide">物販の提案と購入を、患者さんごとに見られます。購入はCSVから自動で付き、提案は「提案した」「見送り」を押して残します。毎月1日に全員「未提案」から数え直します。対象は回数券・サブスクの既存の患者さんです（その月の新規と離反の人は入りません）。</p>
+  let h = `<p class="guide">物販の提案と購入を、患者さんごとに見られます。購入はCSVから自動で付き、提案は「提案した」「見送り」を押して残します。毎月1日に全員「未提案」から数え直します。対象は回数券・サブスクの既存の患者さんです（その月の新規と、最後の来院から日が空きすぎた離反の人は入りません）。その月に提案した人・物販を買った人は、必ず入ります。</p>
   <div class="anactl"><div class="chips"><button class="chip" data-bpg="" aria-pressed="${!V.g}">全商品</button>${P.map(n => `<button class="chip" data-bpg="${esc(n)}" aria-pressed="${V.g === n}">${esc(n)}</button>`).join('')}</div>
   <select class="anamon on" data-bpym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select></div>
   <div class="kpis bpk"><div><small>担当の患者さん</small><b>${S.n}人</b></div><div><small>提案実施率</small><b>${rate(S.prop, S.n)}</b><small>${S.prop}人に提案</small></div><div><small>提案数</small><b>${S.props}件</b></div>

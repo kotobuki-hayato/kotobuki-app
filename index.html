@@ -314,6 +314,10 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .bpbtns{display:flex;gap:6px;align-items:center} .bpgl{font-size:11px;color:var(--sub);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .bpbtns .mini{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer} .bpbtns .mini.on{background:var(--ai);border-color:var(--ai);color:#fff}
 table.bpd td{vertical-align:middle}
 .tabx{font-size:10px;margin-left:4px;color:var(--yamabuki)}
+.wkblks{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 14px} .wkblk{background:rgba(255,255,255,.06);border-radius:12px;padding:14px 16px} .wkblk>small{font-size:12px;opacity:.85} .wkblk>b{display:block;font-size:40px;line-height:1.1;font-weight:800} .wkblk>b span{font-size:18px;margin-left:2px}
+.wkblk dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:0} .wkblk dt{font-size:11px;opacity:.8} .wkblk dd{margin:0;font-size:16px;font-weight:700}
+.wkln{display:flex;align-items:baseline;gap:8px;margin-top:10px} .wklab{font-size:12px;font-weight:700;color:var(--sub);min-width:2.6em} .wkpc{font-size:24px;font-weight:800} .wkamt{margin-left:auto;font-size:14px;font-weight:700} .wkamt small{color:var(--sub);font-weight:400}
+.wkgap{margin:-4px 0 0;font-size:12px;color:var(--sub)} .wkgap em{font-style:normal;color:var(--yamabuki);font-weight:700} .wkm summary .wkbar{margin:4px 0 6px}
 .wkhero{background:#1F2F4A;color:#fff;border-radius:16px;padding:20px 22px;margin:0 0 14px} .wkhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px} .wkhead small{font-size:12px;opacity:.8} .wkhead>div>b{display:block;font-size:46px;line-height:1.1;font-weight:800} .wkhead>div>b span{font-size:20px;margin-left:2px}
 .wkhead dl{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0} .wkhead dt{font-size:12px;opacity:.8} .wkhead dd{margin:0;font-size:18px;font-weight:700}
 .wkhero .wkbar{background:rgba(255,255,255,.2);margin:14px 0} .wkhero .wkbar i{background:#8FB3E8}
@@ -766,7 +770,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/16-1';
+const APP_VER = '12/16-2';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2495,7 +2499,9 @@ function viewWeekly() {
   const T = wkTeam(); if (!isAdmin() || !T) return '<p class="guide">この画面は、いまは管理者だけが見られます。</p>';
   const ao = Object.values(state.asOfByStore || {}).filter(Number.isFinite), dataTo = ao.length ? Math.max(...ao) : model.asOf || todayDay(), today = Math.min(todayDay(), dataTo); // 最初は、CSVのデータがある最後の日の週を出す
   if (!state.wk) { const w = wkOfDay(today); state.wk = { ym: w.ym, no: w.no, open: '' }; }
-  const W = wkRanges(state.wk.ym), w = W.find(x => x.no === state.wk.no) || W[0], pw = wkPrev(w);
+  const ym = state.wk.ym, W = wkRanges(ym), f0 = toDay(ym + '-01'), nd = ymDays(ym), isM = state.wk.no === 0; // no=0 は「月の合計」
+  const w = isM ? { no: 0, ym, from: f0, to: f0 + nd - 1, days: nd } : W.find(x => x.no === state.wk.no) || W[0];
+  const pw = isM ? (() => { const py = prevYm(ym), pf = toDay(py + '-01'); return { from: pf, to: pf + ymDays(py) - 1 }; })() : wkPrev(w);
   const nowYm = ymOfDay(todayDay()), ahead = [nowYm]; for (let i = 0; i < 3; i++) ahead.push(prevYm(ahead[ahead.length - 1], -1)); // 先の目標も入れられるよう、今月から3か月先まで出す
   const months = [...new Set([...ahead, ...Object.keys(state.wkGoals || {}), ...[...data.res.values()].filter(r => !r.deleted && r.day <= today).map(r => ymOfDay(r.day))])].sort().reverse().slice(0, 18);
   const rate = (a, b) => (b ? Math.round(a / b * 100) : null);
@@ -2504,39 +2510,54 @@ function viewWeekly() {
   const ltv = (s, c) => (c ? yen(s / c) : '—');
   const bar = r => `<div class="wkbar"><i style="width:${Math.min(r || 0, 100)}%${r >= 100 ? ';background:var(--yamabuki)' : ''}"></i></div>`;
   const rows = x => [['新規売上', yen(x.newSales)], ['新規数', x.newCount + '人'], ['新規LTV', ltv(x.newSales, x.newCount)], ['既存売上', yen(x.total - x.newSales)], ['終了数', x.end + '人'], ['更新数', x.upd + '人'], ['更新LTV', ltv(x.updSales, x.upd)], ['物販本数', x.goods + '本'], ['会員数（サブスク加入中）', x.subs + '人']];
-  const ms = T.members.map(m => { const s = wkStats(m, w.from, w.to), g = wkGoal(m, w), p = wkStats(m, pw.from, pw.to).total; return Object.assign({ name: m, leader: T.members[0] === m, g, prev: p, r: rate(s.total, g.goal) }, s); });
+  /* 月の進み：月初からこの週の終わり（データのある日まで）の売上と、日割りのペース */
+  const mTo = Math.min(isM ? w.to : w.to, Math.max(dataTo, f0 - 1)), mDays = Math.max(0, Math.min(mTo, f0 + nd - 1) - f0 + 1);
+  const ms = T.members.map(m => {
+    const st = wkStats(m, w.from, w.to), g = isM ? { goal: wkGoalOf(ym, m), base: wkGoalOf(ym, m), extra: 0, month: wkGoalOf(ym, m) } : wkGoal(m, w);
+    const mt = mDays ? wkStats(m, f0, f0 + mDays - 1).total : 0, pace = Math.round(g.month * mDays / nd);
+    return Object.assign({ name: m, leader: T.members[0] === m, g, prev: wkStats(m, pw.from, pw.to).total, r: rate(st.total, g.goal), mt, mr: rate(mt, g.month), pace }, st);
+  });
   const sum = k => ms.reduce((a, m) => a + m[k], 0);
   const tot = { total: sum('total'), newSales: sum('newSales'), newCount: sum('newCount'), end: sum('end'), upd: sum('upd'), updSales: sum('updSales'), goods: sum('goods'), subs: sum('subs'), prev: sum('prev') };
-  const tg = ms.reduce((a, m) => a + m.g.goal, 0), tm = ms.reduce((a, m) => a + m.g.month, 0), tr = rate(tot.total, tg);
-  const order = ms.slice().sort((a, b) => (a.r === null) - (b.r === null) || (b.r || 0) - (a.r || 0) || b.total - a.total); // 目標が未入力の人は最後
-  const partial = today >= w.from && today <= w.to, future = w.from > today;
+  const tg = ms.reduce((a, m) => a + m.g.goal, 0), tm = ms.reduce((a, m) => a + m.g.month, 0), tmt = sum('mt'), tpace = sum('pace');
+  const tr = rate(tot.total, tg), tmr = rate(tmt, tm);
+  const key = m => (isM ? m.mr : m.r);
+  const order = ms.slice().sort((a, b) => (key(a) === null) - (key(b) === null) || (key(b) || 0) - (key(a) || 0) || b.total - a.total); // 目標が未入力の人は最後
+  const partial = today >= w.from && today <= w.to, future = w.from > today, missing = ms.filter(m => !m.g.month).length;
   const noMatch = T.members.filter(m => !E_hasStaff(m));
+  const pName = isM ? `${+ym.slice(5)}月の合計` : `第${w.no}週（${md(w.from)}〜${md(w.to)}）`, cmp = isM ? '前月比' : '前週比';
+  const paceTxt = (t, pc) => (!pc ? '' : t >= pc ? `<span class="wkok">ペースより +${yen(t - pc)}</span>` : `<span class="wkdn">ペースより −${yen(pc - t)}</span>`);
+  const block = (title, r, rows2, cls) => `<div class="wkblk ${cls || ''}"><small>${title}</small><b>${r === null ? '—' : r}<span>${r === null ? '' : '%'}</span></b>${bar(r)}<dl>${rows2.map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
+  const monthBlock = block(`${+ym.slice(5)}月の目標達成率${isM ? '' : `（${md(f0)}〜${mDays ? md(f0 + mDays - 1) : ''}）`}`, tmr, [['月の目標', tm ? yen(tm) : '未入力'], ['月の売上', yen(tmt)], ['目標GAP', gapTxt(tmt, tm)], ['日割りペース', tm && mDays < nd ? paceTxt(tmt, tpace) || '—' : '—']], isM ? '' : 'sub');
   let h = `<p class="guide">${esc(T.name)}の週報です（試験中・いまは管理者だけに見えます）。院をまたいで、メンバーが担当した予約の会計で数えています。上の院やエリアの切り替えには関係ありません。</p>
-  <div class="anactl"><div class="chips">${W.map(x => `<button class="chip" data-wkno="${x.no}" aria-pressed="${x.no === w.no}">第${x.no}週 <small>${md(x.from)}〜${md(x.to)}</small></button>`).join('')}</div>
-    <select class="anamon on" data-wkym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === w.ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select></div>
-  ${future ? '<p class="warnline">まだ始まっていない週です。</p>' : partial ? `<p class="hint">この週は途中です（CSVのデータは ${md(dataTo)} まで）。</p>` : ''}
-  <section class="wkhero"><div class="wkhead"><div><small>チーム合計　目標達成率</small><b>${tr === null ? '—' : tr}<span>${tr === null ? '' : '%'}</span></b></div>
-    <dl><div><dt>月の目標</dt><dd>${tm ? yen(tm) : '未入力'}</dd></div><div><dt>この週の目標（${w.days}日分）</dt><dd>${tg ? yen(tg) : '—'}</dd></div><div><dt>総売上</dt><dd>${yen(tot.total)}</dd></div><div><dt>目標GAP</dt><dd>${gapTxt(tot.total, tg)}</dd></div><div><dt>前週比</dt><dd>${diffTxt(tot.total, tot.prev)}</dd></div></dl></div>
-    ${bar(tr)}<div class="wktiles">${rows(tot).map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></section>
-  <details class="card wkgoal"${ms.some(m => !m.g.month) ? ' open' : ''}><summary><h2>${wkYmLabel(w.ym)}の目標</h2><span class="wksum">${ms.filter(m => m.g.month).length}/${ms.length}人 入力済み　チーム合計 ${tm ? yen(tm) : '—'}</span></summary>
-    <p>月の目標を入れると、週の目標は自動で出ます。前の週までに足りない分は残りの週に上乗せされます（前倒しで達成していても下げません）。入れた欄から出ると保存されます。</p>
-    <div class="anawrap"><table class="ana wkgt"><tr><th>名前</th><th class="r">月の目標（円）</th><th class="r">第${w.no}週の目標</th><th class="r">うち上乗せ</th></tr>
-    ${ms.map(m => `<tr><td>${esc(m.name)}${m.leader ? '<i class="ldr">リーダー</i>' : ''}</td><td class="r"><input type="number" inputmode="numeric" min="0" step="10000" data-wkgoal="${esc(m.name)}" value="${m.g.month || ''}" placeholder="未入力" aria-label="${esc(m.name)}さんの月の目標"></td><td class="r">${m.g.goal ? yen(m.g.goal) : '—'}</td><td class="r">${m.g.extra ? '+' + yen(m.g.extra) : '—'}</td></tr>`).join('')}
-    <tr class="tot"><td>チーム合計</td><td class="r">${tm ? yen(tm) : '—'}</td><td class="r">${tg ? yen(tg) : '—'}</td><td class="r"></td></tr></table></div></details>
-  <div class="wkhd"><h2>メンバー</h2><small>並び順は自分の目標に対する達成率です。カードを押すと全部の項目が見られます。</small></div>
-  <div class="wkgrid">${order.map((m, i) => `<details class="wkm"${state.wk.open === m.name ? ' open' : ''} data-wkopen="${esc(m.name)}"><summary>
-    <div class="wkt"><span class="wkrk">${m.r === null ? '－' : i + 1}</span><b>${esc(m.name)}</b>${m.leader ? '<i class="ldr">リーダー</i>' : ''}${m.r !== null && m.r >= 100 ? '<span class="wkstar" role="img" aria-label="目標達成">★</span>' : ''}<span class="wkd">前週比 ${diffTxt(m.total, m.prev)}</span></div>
-    <p class="wkr">${m.r === null ? '<small>目標が未入力</small>' : m.r + '<span>%</span>'}</p>${bar(m.r)}
-    <div class="wk4"><div><small>総売上</small><b>${yen(m.total)}</b></div><div><small>この週の目標</small><b>${m.g.goal ? yen(m.g.goal) : '—'}</b><small>月 ${m.g.month ? yen(m.g.month) : '未入力'}${m.g.extra ? `<br><em>未達分 +${yen(m.g.extra)}</em>` : ''}</small></div>
-    <div><small>目標GAP</small><b>${gapTxt(m.total, m.g.goal)}</b></div><div><small>新規売上</small><b>${yen(m.newSales)}</b></div></div></summary>
-    <dl class="wkrows">${rows(m).slice(1).map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl></details>`).join('')}</div>
+  <div class="anactl"><div class="chips">${W.map(x => `<button class="chip" data-wkno="${x.no}" aria-pressed="${x.no === state.wk.no}">第${x.no}週 <small>${md(x.from)}〜${md(x.to)}</small></button>`).join('')}<button class="chip" data-wkno="0" aria-pressed="${isM}">月の合計</button></div>
+    <select class="anamon on" data-wkym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select></div>
+  ${future ? `<p class="warnline">まだ始まっていない${isM ? '月' : '週'}です。</p>` : partial ? `<p class="hint">途中です（CSVのデータは ${md(dataTo)} まで）。</p>` : ''}
+  ${missing ? `<p class="warnline">月の目標が未入力の人が${missing}人います。<button class="lk" data-act="wkGoTo">いちばん下の「${wkYmLabel(ym)}の目標」で入れる</button></p>` : ''}
+  <section class="wkhero"><div class="wkblks">${isM ? monthBlock : block(`${pName}の目標達成率`, tr, [['週の目標', tg ? yen(tg) : '—'], ['総売上', yen(tot.total)], ['目標GAP', gapTxt(tot.total, tg)], [cmp, diffTxt(tot.total, tot.prev)]]) + monthBlock}</div>
+    <div class="wktiles">${rows(tot).map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></section>
+  <div class="wkhd"><h2>メンバー</h2><small>${isM ? '月' : '週'}の目標に対する達成率の順です。カードを押すと全部の項目が見られます。</small></div>
+  <div class="wkgrid">${order.map((m, i) => {
+    const line = (lab, r, t, g, extra) => `<div class="wkln"><span class="wklab">${lab}</span><b class="wkpc">${r === null ? '—' : r + '%'}</b><span class="wkamt">${yen(t)}<small> / ${g ? yen(g) : '未入力'}</small></span></div>${bar(r)}<p class="wkgap">${gapTxt(t, g)}${extra || ''}</p>`;
+    return `<details class="wkm"${state.wk.open === m.name ? ' open' : ''} data-wkopen="${esc(m.name)}"><summary>
+    <div class="wkt"><span class="wkrk">${key(m) === null ? '－' : i + 1}</span><b>${esc(m.name)}</b>${m.leader ? '<i class="ldr">リーダー</i>' : ''}${key(m) !== null && key(m) >= 100 ? '<span class="wkstar" role="img" aria-label="目標達成">★</span>' : ''}<span class="wkd">${cmp} ${diffTxt(m.total, m.prev)}</span></div>
+    ${isM ? '' : line('週', m.r, m.total, m.g.goal, m.g.extra ? `<em>　未達分 +${yen(m.g.extra)}</em>` : '')}
+    ${line(`${+ym.slice(5)}月`, m.mr, isM ? m.total : m.mt, m.g.month, m.g.month && mDays < nd ? '　' + paceTxt(isM ? m.total : m.mt, m.pace) : '')}
+    </summary><dl class="wkrows">${rows(m).map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl></details>`;
+  }).join('')}</div>
   ${noMatch.length ? `<p class="hint">CSVの担当者名と結びついていないメンバー：${noMatch.map(esc).join('・')}（設定の「名前の対応」で決められます。この期間に担当がなかっただけの場合もあります）</p>` : ''}
+  <details class="card wkgoal" id="wkGoals"${missing ? ' open' : ''}><summary><h2>${wkYmLabel(ym)}の目標</h2><span class="wksum">${ms.length - missing}/${ms.length}人 入力済み　チーム合計 ${tm ? yen(tm) : '—'}</span></summary>
+    <p>月の目標を入れると、週の目標は自動で出ます。前の週までに足りない分は残りの週に上乗せされます（前倒しで達成していても下げません）。入れた欄から出ると保存されます。</p>
+    <div class="anawrap"><table class="ana wkgt"><tr><th>名前</th><th class="r">月の目標（円）</th>${isM ? '' : `<th class="r">第${w.no}週の目標</th><th class="r">うち上乗せ</th>`}</tr>
+    ${ms.map(m => `<tr><td>${esc(m.name)}${m.leader ? '<i class="ldr">リーダー</i>' : ''}</td><td class="r"><input type="number" inputmode="numeric" min="0" step="10000" data-wkgoal="${esc(m.name)}" value="${m.g.month || ''}" placeholder="未入力" aria-label="${esc(m.name)}さんの月の目標"></td>${isM ? '' : `<td class="r">${m.g.goal ? yen(m.g.goal) : '—'}</td><td class="r">${m.g.extra ? '+' + yen(m.g.extra) : '—'}</td>`}</tr>`).join('')}
+    <tr class="tot"><td>チーム合計</td><td class="r">${tm ? yen(tm) : '—'}</td>${isM ? '' : `<td class="r">${tg ? yen(tg) : '—'}</td><td class="r"></td>`}</tr></table></div></details>
   <details class="card"><summary><b>数え方</b></summary><ul class="hint">
     <li>売上は、会計の明細（割引を引いた額）を、その予約の担当者に入れています。院は問いません。</li>
     <li>新規売上：初めての来院（新規）から30日以内の会計。新規数：初めて来院した人の数。新規LTV＝新規売上÷新規数（その週の分）。</li>
     <li>既存売上＝総売上−新規売上。更新数：新規以外の人が回数券を買った数と、サブスクに切り替えた数（同じ日の分割は1人）。更新LTV＝その入金÷更新数。</li>
     <li>終了数：回数券を使い切った（または「回数券更新」で終えた）人の数で、最後の1回の担当者に入れています。</li>
     <li>物販本数：物販の明細の数。会員数：週の最後の日の時点でサブスクに加入している人の数。来院メニューの「月Nプラン」か、サブスクの会計が62日以内にある人です（引き落としの会計の日には頼りません）。サブスクの売上は、会計した日の週に入ります。新規のときに入った人の最初の会計は、30日を過ぎても新規売上に入れます。担当は、その人の最後の来院の担当者です。回数券などからサブスクに切り替えた人は、サブスクで最初に来院した日に「更新」にも数えます。</li>
+    <li>月の達成率：月初からその週の終わり（CSVのデータがある日まで）の売上÷月の目標。日割りペース＝月の目標×経過した日数÷月の日数。</li>
   </ul></details>`;
   return h;
 }
@@ -2675,7 +2696,8 @@ document.addEventListener('click', e => {
   if (d.bp !== undefined && d.pid) { bpRecord(d.pid, d.g, d.bp); if (state.openId === d.pid && $('#dlg').open) openPatient(d.pid, true); render(); return; }
   if (d.bpg !== undefined) { state.bpv.g = d.bpg; render(); return; }
   if (d.bpsec) { state.bpv.sec = d.bpsec; render(); return; }
-  if (d.wkno) { state.wk.no = Number(d.wkno); state.wk.open = ''; render(); }
+  if (d.wkno !== undefined) { state.wk.no = Number(d.wkno); state.wk.open = ''; render(); }
+  else if (d.act === 'wkGoTo') { const g = $('#wkGoals'); if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
   else if (d.anaper) { state.anaPer = d.anaper; render(); }
   else if (d.anasec) { state.anaSec = d.anasec; render(); }
   else if (d.pdel) { const before = Object.assign({}, state.plans[d.pdel] || {}); planPatch(d.pid, d.pdel, { a: null, n: null, nm: null, ad: null }, 'この月の一覧から消しました。', () => { const p = model.patients.find(q => q.id === d.pid); if (p) savePlan(p, d.pdel, before, false, '元に戻しました。'); }); }

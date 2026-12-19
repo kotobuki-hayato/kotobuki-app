@@ -311,6 +311,9 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .bprow .slabel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1 1 220px;text-align:left} .bprow .slabel small{color:var(--sub);font-size:12px}
 .bpmid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex:1 1 200px} .bpgs small,.bppast{font-size:11px;color:var(--sub)}
 .bpst{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap} .bp-none{background:#FBEFD9;color:#7A5200} .bp-prop{background:var(--ai-weak);color:var(--ai)} .bp-no{background:var(--line);color:var(--sub)} .bp-buy{background:#DDF0E3;color:var(--tokiwa)}
+.bprange{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:0 0 12px} .bprange label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700} .bprange input{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)}
+.bpk-big b{font-size:26px} table.bpsum tr.bpzero td{background:#FBEFD9}
+.bpcnt{font-size:11px;color:var(--ai);font-weight:700;white-space:nowrap}
 .bpday{display:flex;align-items:center;gap:10px;margin:0 0 10px} .bpday b{font-size:18px} .bphm{font-size:12px;color:var(--sub);font-weight:700}
 .bpbtns{display:flex;gap:6px;align-items:center} .bpgl{font-size:11px;color:var(--sub);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .bpbtns .mini{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer} .bpbtns .mini.on{background:var(--ai);border-color:var(--ai);color:#fff}
 table.bpd td{vertical-align:middle}
@@ -771,7 +774,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/19-1';
+const APP_VER = '12/19-2';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2311,7 +2314,7 @@ function bpStatus(p, ym, g) {
   const buys = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) === ym && (!g || b.g === g));
   if (buys.length) return 'buy';
   const pr = bpOf(p).filter(x => x.d.slice(0, 7) === ym && (!g || x.g === g)); if (!pr.length) return 'none';
-  const lastBy = {}; for (const x of pr.slice().sort((a, b) => a.d.localeCompare(b.d))) lastBy[x.g] = x.r;
+  const lastBy = {}; for (const x of pr.slice().sort((a, b) => a.d.localeCompare(b.d) || (a.t || 0) - (b.t || 0))) lastBy[x.g] = x.r;
   return Object.values(lastBy).some(r => r !== 'n') ? 'prop' : 'no';
 }
 function bpPast(p, ym, g) { // その月より前の提案と購入の回数（最後に買った日も）
@@ -2341,17 +2344,28 @@ function bpSummary(ps, ym, g) {
     const st = bpStatus(p, ym, g), pr = bpOf(p).filter(x => x.d.slice(0, 7) === ym && (!g || x.g === g));
     const bl = (bpBuys().get(p.id) || []).filter(b => ymOfDay(b.day) === ym && (!g || b.g === g));
     if (st !== 'none') prop++; if (st === 'buy') buyP++;
-    props += new Set(pr.map(x => x.d + '|' + x.g)).size; buys += bl.length; sales += bl.reduce((a, b) => a + b.price, 0);
+    props += pr.length; buys += bl.length; sales += bl.reduce((a, b) => a + b.price, 0);
   }
   return { n, prop, props, buyP, buys, sales };
 }
+/* 記録：r='k' は提案を1回足す（2回目以降も押すたびに足す）、r='n' はいちばん新しい提案を「見送り」にする、r='' はその日の最後の1回を消す */
 function bpRecord(id, g, r, day) {
   const p = model.patients.find(q => q.id === id); if (!p || !state.canWrite) return;
-  const dd = Number.isFinite(day) && day <= todayDay() ? day : todayDay(), d = dayISO(dd), lbl = dd === todayDay() ? '今日' : md(dd); before = bpOf(p), list = before.filter(x => !(x.d === d && x.g === g)).concat(r ? [{ d, g, r }] : []);
-  state.bp[p.id] = list; rebuild();
-  const s = sid(p.store), undo = () => bpSave(p, before, '元に戻しました。');
-  bpSave(p, list, r ? `${pname(p)}さん：${lbl}の${g}を「${r === 'n' ? '見送り' : '提案した（検討中）'}」にしました。` : `${pname(p)}さん：${lbl}の${g}の記録を消しました。`, undo);
-  for (const o of Object.keys(bpBy)) if (o !== s && Array.isArray(bpBy[o][p.id]) && bpBy[o][p.id].length) enqueue(() => FB.set('contacts/' + o, { b: { [p.id]: [] } }, true).catch(() => {}));
+  const dd = Number.isFinite(day) && day <= todayDay() ? day : todayDay(), d = dayISO(dd), lbl = dd === todayDay() ? '今日' : md(dd);
+  const before = bpOf(p), list = before.map(x => Object.assign({}, x)), ym = d.slice(0, 7);
+  let msg;
+  if (r === 'k') { list.push({ d, g, r: 'k', t: Date.now() }); const n = list.filter(x => x.g === g && x.d.slice(0, 7) === ym).length; msg = `${pname(p)}さん：${lbl}、${g}を提案しました（今月${n}回目）。`; }
+  else if (r === 'n') {
+    const mine = list.map((x, i) => [x, i]).filter(([x]) => x.g === g && x.d.slice(0, 7) === ym && x.d <= d).sort((a, b) => a[0].d.localeCompare(b[0].d) || (a[0].t || 0) - (b[0].t || 0));
+    if (mine.length) mine[mine.length - 1][0].r = 'n'; else list.push({ d, g, r: 'n', t: Date.now() });
+    msg = `${pname(p)}さん：${g}は「見送り」にしました。`;
+  } else {
+    const idx = list.map((x, i) => [x, i]).filter(([x]) => x.g === g && x.d === d).sort((a, b) => (a[0].t || 0) - (b[0].t || 0)).pop();
+    if (!idx) return; list.splice(idx[1], 1); msg = `${pname(p)}さん：${lbl}の${g}の記録を1つ消しました。`;
+  }
+  const s0 = sid(p.store), undo = () => bpSave(p, before, '元に戻しました。');
+  bpSave(p, list, msg, undo);
+  for (const o of Object.keys(bpBy)) if (o !== s0 && Array.isArray(bpBy[o][p.id]) && bpBy[o][p.id].length) enqueue(() => FB.set('contacts/' + o, { b: { [p.id]: [] } }, true).catch(() => {}));
 }
 function bpSave(p, list, msg, undo) {
   state.bp[p.id] = list; rebuild();
@@ -2363,8 +2377,11 @@ const bpChip = st => `<span class="bpst bp-${st}">${BP_LABEL[st]}</span>`;
 function bpButtons(p, ym, g, label, day) {
   const dd = Number.isFinite(day) ? day : todayDay();
   if (!state.canWrite || ym !== ymOfDay(todayDay()) || dd > todayDay() || ymOfDay(dd) !== ym) return '';
-  const d = dayISO(dd), today = bpOf(p).find(x => x.d === d && x.g === g), pid = esc(p.id), gg = esc(g), da = Number.isFinite(day) ? ` data-day="${dd}"` : '';
-  return `<span class="bpbtns">${label ? `<small class="bpgl">${esc(g)}</small>` : ''}<button class="mini${today && today.r === 'k' ? ' on' : ''}" data-bp="k" data-pid="${pid}" data-g="${gg}"${da} title="提案して、患者さんが検討中">提案した</button><button class="mini${today && today.r === 'n' ? ' on' : ''}" data-bp="n" data-pid="${pid}" data-g="${gg}"${da} title="提案したけれど、今回は買わないと言われた">見送り</button>${today ? `<button class="lk" data-bp="" data-pid="${pid}" data-g="${gg}"${da}>取り消す</button>` : ''}</span>`;
+  const d = dayISO(dd), pid = esc(p.id), gg = esc(g), da = Number.isFinite(day) ? ` data-day="${dd}"` : '';
+  const mon = bpOf(p).filter(x => x.g === g && x.d.slice(0, 7) === ym), onDay = mon.filter(x => x.d === d), all = bpOf(p).filter(x => x.g === g).length;
+  const last = mon.slice().sort((a, b) => a.d.localeCompare(b.d) || (a.t || 0) - (b.t || 0)).pop();
+  const note = mon.length ? `<small class="bpcnt">今月${mon.length}回提案${all > mon.length ? `・通算${all}回` : ''}</small>` : (all ? `<small class="bpcnt">通算${all}回提案</small>` : '');
+  return `<span class="bpbtns">${label ? `<small class="bpgl">${esc(g)}</small>` : ''}<button class="mini${onDay.length ? ' on' : ''}" data-bp="k" data-pid="${pid}" data-g="${gg}"${da} title="押すたびに提案を1回足します">${mon.length ? `もう1回提案（${mon.length + 1}回目）` : '提案した'}</button><button class="mini${last && last.r === 'n' ? ' on' : ''}" data-bp="n" data-pid="${pid}" data-g="${gg}"${da} title="提案したけれど、今回は買わないと言われた">見送り</button>${onDay.length ? `<button class="lk" data-bp="" data-pid="${pid}" data-g="${gg}"${da}>1つ取り消す</button>` : ''}${note}</span>`;
 }
 /* 日別：その日に来院（予約）した対象の人と、その日に提案したか */
 function bpDayRows(ps, day, g, withHm) {
@@ -2396,6 +2413,42 @@ function bpDayView(mine, ym, g, P, today) {
     ${days.slice().reverse().map(([d, r]) => { const dn = r.filter(x => x.st !== 'none').length; return `<tr${d === D ? ' class="tot"' : ''}><td><button class="lk" data-bpday="${d}">${mdw(d)}</button></td><td class="r">${r.length}</td><td>${rateCell(dn, r.length)}</td><td class="r">${r.reduce((a, x) => a + x.buys, 0)}</td><td class="r">${yen(r.reduce((a, x) => a + x.sales, 0))}</td></tr>`; }).join('')}</table></div>`;
   return h;
 }
+/* 集計：期間を決めて、担当者ごとに「来院した既存の患者さん・提案した人・成約」を出す。担当は、その日の来院の担当者 */
+function bpRangeStats(from, to, g) {
+  const key = st => (teamMode() ? personOf(st) || st : st) || '担当なし';
+  const by = new Map(), get = k => { if (!by.has(k)) by.set(k, { k, seen: new Set(), visits: 0, prop: new Set(), props: 0, buyP: new Set(), buys: 0, sales: 0 }); return by.get(k); };
+  const pats = model.patients.filter(p => p.last && !isHidden(p) && inArea(p.store, state.area) && (!state.store || p.store === state.store) && pScopeOk(p));
+  for (const p of pats) {
+    const vBy = new Map(p.visits.map(v => [v.day, v]));
+    for (const v of p.visits) if (v.day >= from && v.day <= to && !v.isNew) { const o = get(key(v.staff)); o.seen.add(p.id); o.visits++; }
+    for (const x of bpOf(p)) { const d = toDay(x.d); if (d < from || d > to || (g && x.g !== g)) continue; const v = vBy.get(d), o = get(key(v ? v.staff : p.staff)); o.prop.add(p.id); o.props++; }
+    for (const b of bpBuys().get(p.id) || []) { if (b.day < from || b.day > to || (g && b.g !== g)) continue; const o = get(key(b.staff)); o.buyP.add(p.id); o.buys++; o.sales += b.price; }
+  }
+  for (const o of by.values()) o.buyP.forEach(x => o.prop.add(x)); // 買った人は提案したとみなす（記録の押し忘れがあっても成約率が100%を超えないように）
+  return [...by.values()];
+}
+function bpSumView(g, today) {
+  const V = state.bpv;
+  if (!Number.isFinite(V.from) || !Number.isFinite(V.to)) { V.from = toDay(ymOfDay(today) + '-01'); V.to = today; }
+  if (V.from > V.to) [V.from, V.to] = [V.to, V.from];
+  let rows = bpRangeStats(V.from, V.to, g).filter(o => o.seen.size || o.props || o.buys);
+  if (state.staff) rows = rows.filter(o => o.k === state.staff);
+  rows.sort((a, b) => b.seen.size - a.seen.size || b.buys - a.buys);
+  const T = rows.reduce((t, o) => { o.seen.forEach(x => t.seen.add(x)); o.prop.forEach(x => t.prop.add(x)); o.buyP.forEach(x => t.buyP.add(x)); t.visits += o.visits; t.props += o.props; t.buys += o.buys; t.sales += o.sales; return t; }, { seen: new Set(), prop: new Set(), buyP: new Set(), visits: 0, props: 0, buys: 0, sales: 0 });
+  const pc = (a, b) => (b ? Math.round(a / b * 100) + '%' : '—');
+  const iso = d => dayISO(d), fm = toDay(ymOfDay(today) + '-01'), lm = prevYm(ymOfDay(today)), lmf = toDay(lm + '-01');
+  const presets = [['今月', fm, today], ['先月', lmf, lmf + ymDays(lm) - 1], ['過去7日', today - 6, today], ['過去30日', today - 29, today]];
+  let h = `<div class="bprange"><label>から<input type="date" data-bpfrom value="${iso(V.from)}"></label><label>まで<input type="date" data-bpto value="${iso(V.to)}"></label>
+    <span class="chips">${presets.map(([l, a, b]) => `<button class="chip" data-bprange="${a},${b}" aria-pressed="${V.from === a && V.to === b}">${l}</button>`).join('')}</span></div>
+  <div class="kpis bpk bpk-big"><div><small>来院した既存の患者さん</small><b>${T.seen.size}人</b><small>来院 ${T.visits}回</small></div><div><small>提案した人</small><b>${T.prop.size}人</b><small>実施率 ${pc(T.prop.size, T.seen.size)}・提案 ${T.props}件</small></div>
+    <div><small>成約</small><b>${T.buys}件</b><small>${T.buyP.size}人・成約率 ${pc(T.buyP.size, T.prop.size)}</small></div><div><small>物販の売上</small><b>${yen(T.sales)}</b></div></div>`;
+  if (!rows.length) return h + '<p class="empty">この期間に来院した患者さんはいません。</p>';
+  h += `<div class="anawrap"><table class="ana bpsum"><tr><th>担当</th><th class="r">既存の患者さん</th><th class="r">提案した人</th><th>提案の実施率</th><th class="r">提案件数</th><th class="r">成約</th><th>成約率</th><th class="r">売上</th></tr>
+    ${rows.map(o => `<tr${o.buys ? '' : ' class="bpzero"'}><td><button class="lk" data-staff="${esc(o.k)}">${esc(o.k)}</button></td><td class="r">${o.seen.size}人</td><td class="r">${o.prop.size}人</td><td>${rateCell(o.prop.size, o.seen.size)}</td><td class="r">${o.props}件</td><td class="r"><b>${o.buys}件</b></td><td>${o.prop.size ? rateCell(o.buyP.size, o.prop.size) : '—'}</td><td class="r">${yen(o.sales)}</td></tr>`).join('')}
+    ${rows.length > 1 ? `<tr class="tot"><td>合計</td><td class="r">${T.seen.size}人</td><td class="r">${T.prop.size}人</td><td>${pc(T.prop.size, T.seen.size)}</td><td class="r">${T.props}件</td><td class="r">${T.buys}件</td><td>${pc(T.buyP.size, T.prop.size)}</td><td class="r">${yen(T.sales)}</td></tr>` : ''}</table></div>
+  <p class="hint">成約が0件の人は色を付けています。担当は、その日の来院の担当者です（提案はその日の来院の担当者、成約は会計した予約の担当者）。既存の患者さん＝期間中に来院した、新規以外の人。成約率＝成約した人÷提案した人（買った人は、記録がなくても提案したとみなします）。担当者の名前を押すと、その人に絞れます。</p>`;
+  return h;
+}
 function viewBp() {
   const today = todayDay(), nowYm = ymOfDay(today);
   if (!state.bpv) state.bpv = { ym: nowYm, g: '', sec: 'day' };
@@ -2406,11 +2459,12 @@ function viewBp() {
   const rate = (a, b) => (b ? Math.round(a / b * 1000) / 10 + '%' : '—');
   let h = `<p class="guide">物販の提案と購入を、患者さんごとに見られます。購入はCSVから自動で付き、提案は「提案した」「見送り」を押して残します。毎月1日に全員「未提案」から数え直します。対象は回数券・サブスクの既存の患者さんです（その月の新規と、最後の来院から日が空きすぎた離反の人は入りません）。その月に提案した人・物販を買った人は、必ず入ります。</p>
   <div class="anactl"><div class="chips"><button class="chip" data-bpg="" aria-pressed="${!V.g}">全商品</button>${P.map(n => `<button class="chip" data-bpg="${esc(n)}" aria-pressed="${V.g === n}">${esc(n)}</button>`).join('')}</div>
-  <select class="anamon on" data-bpym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select></div>
-  <div class="kpis bpk"><div><small>担当の患者さん</small><b>${S.n}人</b></div><div><small>提案実施率</small><b>${rate(S.prop, S.n)}</b><small>${S.prop}人に提案</small></div><div><small>提案数</small><b>${S.props}件</b></div>
-    <div><small>購入率</small><b>${rate(S.buyP, S.prop)}</b><small>提案した人のうち</small></div><div><small>購入数</small><b>${S.buys}個</b></div><div><small>物販の売上</small><b>${yen(S.sales)}</b></div></div>
-  <div class="chips" style="margin:6px 0 10px"><button class="chip" data-bpsec="day" aria-pressed="${V.sec === 'day'}">日別</button><button class="chip" data-bpsec="list" aria-pressed="${V.sec === 'list'}">提案リスト（${wkYmLabel(ym)}に予約がある人）</button><button class="chip" data-bpsec="all" aria-pressed="${V.sec === 'all'}">担当の全員</button>${state.staff ? '' : `<button class="chip" data-bpsec="staff" aria-pressed="${V.sec === 'staff'}">スタッフ別</button>`}</div>`;
+  ${V.sec === 'sum' ? '' : `<select class="anamon on" data-bpym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select>`}</div>
+  ${V.sec === 'sum' ? '' : `<div class="kpis bpk"><div><small>担当の患者さん</small><b>${S.n}人</b></div><div><small>提案実施率</small><b>${rate(S.prop, S.n)}</b><small>${S.prop}人に提案</small></div><div><small>提案数</small><b>${S.props}件</b></div>
+    <div><small>購入率</small><b>${rate(S.buyP, S.prop)}</b><small>提案した人のうち</small></div><div><small>購入数</small><b>${S.buys}個</b></div><div><small>物販の売上</small><b>${yen(S.sales)}</b></div></div>`}
+  <div class="chips" style="margin:6px 0 10px"><button class="chip" data-bpsec="day" aria-pressed="${V.sec === 'day'}">日別</button><button class="chip" data-bpsec="sum" aria-pressed="${V.sec === 'sum'}">集計（期間を選ぶ）</button><button class="chip" data-bpsec="list" aria-pressed="${V.sec === 'list'}">提案リスト（${wkYmLabel(ym)}に予約がある人）</button><button class="chip" data-bpsec="all" aria-pressed="${V.sec === 'all'}">担当の全員</button>${state.staff ? '' : `<button class="chip" data-bpsec="staff" aria-pressed="${V.sec === 'staff'}">スタッフ別</button>`}</div>`;
   if (V.sec === 'day') return h + bpDayView(mine, ym, V.g, P, today);
+  if (V.sec === 'sum') return h + bpSumView(V.g, today);
   if (V.sec === 'staff' && !state.staff) {
     const by = new Map(); for (const p of tg) { const k = teamMode() ? personP(p) || p.staff : p.staff; if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
     const rows = [...by.entries()].map(([k, ps]) => [k, bpSummary(ps, ym, V.g)]).sort((a, b) => b[1].prop / (b[1].n || 1) - a[1].prop / (a[1].n || 1) || b[1].n - a[1].n);
@@ -2735,8 +2789,9 @@ function render() {
   if (state.tab === 'mem' && state.memFocus && state.memFocus.n) { const el = $('#fMem [name=' + state.memFocus.n + ']'); if (el) { el.focus(); if (state.memFocus.s !== null && state.memFocus.s !== undefined) { try { el.setSelectionRange(state.memFocus.s, state.memFocus.s); } catch (e) { /* 選べない欄もある */ } } else if (el.type === 'email') { const v = el.value; el.value = ''; el.value = v; } /* メール欄は、カーソルを最後に置き直す */ } state.memFocus = null; }
 }
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-bpday],[data-bp],[data-bpg],[data-bpsec],[data-wkno],[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
+  const el = e.target.closest('[data-bprange],[data-bpday],[data-bp],[data-bpg],[data-bpsec],[data-wkno],[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
   const d = el.dataset;
+  if (d.bprange) { const [a, b] = d.bprange.split(',').map(Number); state.bpv.from = a; state.bpv.to = b; render(); return; }
   if (d.bpday !== undefined) { state.bpv.day = Number(d.bpday); render(); return; }
   if (d.bp !== undefined && d.pid) { bpRecord(d.pid, d.g, d.bp, d.day !== undefined ? Number(d.day) : undefined); if (state.openId === d.pid && $('#dlg').open) openPatient(d.pid, true); render(); return; }
   if (d.bpg !== undefined) { state.bpv.g = d.bpg; render(); return; }
@@ -2806,6 +2861,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.alias !== undefined && isAdmin()) { const raw = t.dataset.alias; state.teams.alias[raw] = t.value; personMemo.clear(); enqueue(() => FB.set('config/teams', { alias: { [raw]: t.value } }, true).then(() => flash('名前の対応を保存しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && t.dataset.own !== undefined && isAdmin()) { const id = t.dataset.own; state.teams.own[id] = t.value; enqueue(() => FB.set('config/teams', { own: { [id]: t.value } }, true).then(() => flash(t.value ? `担当を${t.value}さんにしました。` : '担当を自動（最後の担当）に戻しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
+  if (t.dataset && (t.dataset.bpfrom !== undefined || t.dataset.bpto !== undefined)) { if (t.value) state.bpv[t.dataset.bpfrom !== undefined ? 'from' : 'to'] = toDay(t.value); render(); return; }
   if (t.dataset && t.dataset.bpym !== undefined) { state.bpv.ym = t.value; render(); return; }
   if (t.dataset && t.dataset.wkym !== undefined) { state.wk = { ym: t.value, no: 1, open: '' }; render(); return; }
   if (t.dataset && t.dataset.wkgoal !== undefined && isAdmin()) {

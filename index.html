@@ -775,7 +775,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/20-1';
+const APP_VER = '12/20-2';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2385,8 +2385,9 @@ function bpButtons(p, ym, g, label, day) {
   return `<span class="bpbtns">${label ? `<small class="bpgl">${esc(g)}</small>` : ''}<button class="mini${onDay.length ? ' on' : ''}" data-bp="k" data-pid="${pid}" data-g="${gg}"${da} title="押すたびに提案を1回足します">${mon.length ? `もう1回提案（${mon.length + 1}回目）` : '提案した'}</button><button class="mini${last && last.r === 'n' ? ' on' : ''}" data-bp="n" data-pid="${pid}" data-g="${gg}"${da} title="提案したけれど、今回は買わないと言われた">見送り</button>${onDay.length ? `<button class="lk" data-bp="" data-pid="${pid}" data-g="${gg}"${da}>1つ取り消す</button>` : ''}${note}</span>`;
 }
 /* 日別：その日に来院（予約）した対象の人と、その日に提案したか */
-function bpDayRows(ps, day, g, withHm) {
-  const hmOf = new Map(); if (withHm) for (const r of data.res.values()) if (r.day === day && !r.deleted && r.hm && (!hmOf.has(r.cust) || r.hm < hmOf.get(r.cust))) hmOf.set(r.cust, r.hm);
+function bpDayRows(ps, day, g, withHm, pickSet) {
+  const hmOf = new Map(), stOf = new Map(); if (withHm || pickSet) for (const r of data.res.values()) if (r.day === day && !r.deleted) { if (r.hm && (!hmOf.has(r.cust) || r.hm < hmOf.get(r.cust))) hmOf.set(r.cust, r.hm); if (pickSet) { if (!stOf.has(r.cust)) stOf.set(r.cust, new Set()); stOf.get(r.cust).add(bpKey(r.staff)); } }
+  if (pickSet) ps = ps.filter(p => [...(stOf.get(p.id) || [])].some(k => pickSet.has(k)) || (!stOf.has(p.id) && pickSet.has(bpPKey(p)))); // 対象者を選んだときは、その日の予約の担当者で絞る
   const ym = ymOfDay(day);
   return ps.filter(p => bpDaysIn(p, ym).includes(day)).map(p => {
     const pr = bpOf(p).filter(x => x.d === dayISO(day) && (!g || x.g === g)), by = (bpBuys().get(p.id) || []).filter(b => b.day === day && (!g || b.g === g));
@@ -2395,13 +2396,13 @@ function bpDayRows(ps, day, g, withHm) {
     return { p, st, hm, sales: by.reduce((a, b) => a + b.price, 0), buys: by.length };
   }).sort((a, b) => (a.hm || '99').localeCompare(b.hm || '99'));
 }
-function bpDayView(mine, ym, g, P, today) {
+function bpDayView(mine, ym, g, P, today, pickSet) {
   const V = state.bpv, f = toDay(ym + '-01'), end = f + ymDays(ym) - 1;
   if (!Number.isFinite(V.day) || ymOfDay(V.day) !== ym) V.day = Math.min(Math.max(today, f), end);
-  const D = V.day, rows = bpDayRows(mine, D, g, true), done = rows.filter(x => x.st !== 'none').length;
+  const D = V.day, rows = bpDayRows(mine, D, g, true, pickSet), done = rows.filter(x => x.st !== 'none').length;
   const rate = (a, b) => (b ? Math.round(a / b * 100) + '%' : '—');
   const md0 = new Map(); for (const p of mine) for (const d of bpDaysIn(p, ym)) if (d <= today) { if (!md0.has(d)) md0.set(d, []); md0.get(d).push(p); }
-  const days = [...md0.keys()].sort((a, b) => a - b).map(d => [d, bpDayRows(md0.get(d), d, g)]);
+  const days = [...md0.keys()].sort((a, b) => a - b).map(d => [d, bpDayRows(md0.get(d), d, g, false, pickSet)]).filter(([, r]) => r.length);
   let h = `<div class="bpday"><button class="chip" data-bpday="${D - 1}"${D <= f ? ' disabled' : ''} aria-label="前の日">◀</button>
     <b>${mdw(D)}${D === today ? '（今日）' : ''}</b><button class="chip" data-bpday="${D + 1}"${D >= end ? ' disabled' : ''} aria-label="次の日">▶</button>
     ${D !== today && ymOfDay(today) === ym ? `<button class="lk" data-bpday="${today}">今日へ</button>` : ''}</div>
@@ -2428,13 +2429,35 @@ function bpRangeStats(from, to, g) {
   for (const o of by.values()) o.buyP.forEach(x => o.prop.add(x)); // 買った人は提案したとみなす（記録の押し忘れがあっても成約率が100%を超えないように）
   return [...by.values()];
 }
+/* 対象者（物販の画面全体に効く）：選んだ担当者の患者さん・予約だけを出す */
+const bpKey = st => (teamMode() ? personOf(st) || st : st) || '担当なし';
+const bpPKey = p => (teamMode() ? personP(p) || p.staff : p.staff) || '担当なし';
+function bpPicked() { const V = state.bpv; if (!Array.isArray(V.pick)) { try { V.pick = JSON.parse(localStorage.getItem('raiin-bppick') || '[]'); } catch (e) { V.pick = []; } } return V.pick; }
+function bpPickNames(today) { // 最近90日に来院を担当した人と、予約が入っている担当者
+  const set = new Set();
+  for (const p of model.patients) { if (!inArea(p.store, state.area) || (state.store && p.store !== state.store) || !pScopeOk(p)) continue; for (const v of p.visits) if (v.day >= today - 90) set.add(bpKey(v.staff)); if (p.booking || (p.futures || []).length) set.add(bpPKey(p)); }
+  set.delete('担当なし'); return [...set].sort((a, b) => a.localeCompare(b, 'ja'));
+}
+function bpPickerHTML(today) {
+  const V = state.bpv, names = bpPickNames(today), picked = bpPicked();
+  const inTeam = (t, k) => t.members.includes(k) || t.members.includes(personOf(k)); // CSVの担当者名（表記ゆれ）でもチームのメンバーとして拾う
+  const teams = (state.teams.list || []).map(t => [t.name, names.filter(k => inTeam(t, k))]).filter(([, m]) => m.length); V.names = names;
+  return `<section class="card bppick"><div class="bppickhd"><b>対象者</b>
+      <button class="btn${V.pickOpen ? ' ghost' : ''}" data-act="bpPickOpen" aria-expanded="${!!V.pickOpen}">${V.pickOpen ? '閉じる' : picked.length ? '対象者を変える' : '＋ 対象者を選ぶ'}</button>
+      ${picked.length ? '<button class="lk" data-act="bpPickClear">全員に戻す</button>' : ''}</div>
+    <div class="bpchosen">${picked.length ? picked.map(k => `<button class="chip" data-bppickbtn="${esc(k)}" aria-pressed="true" title="押すと外れます">${esc(k)} ×</button>`).join('') : '<span class="hint">いまは全員です（上の担当者の絞り込みに合わせます）。人を選ぶと、物販の画面全部がその人たちの患者さん・予約だけになります。</span>'}</div>
+    ${V.pickOpen ? `<div class="bppickbody">
+      ${teams.length ? `<p class="bplab">チームごとまとめて入れる</p><div class="chips">${teams.map(([n, m]) => `<button class="chip" data-bpteam="${esc(n)}">${esc(n)}（${m.length}人）</button>`).join('')}</div>` : ''}
+      <p class="bplab">1人ずつ選ぶ（押すと色が付きます。もう一度押すと外れます）</p>
+      <div class="chips bpnames">${names.map(k => `<button class="chip" data-bppickbtn="${esc(k)}" aria-pressed="${picked.includes(k)}">${esc(k)}</button>`).join('')}</div>
+      <p class="hint" style="margin-top:8px">選んだ人は、物販の画面全部（日別・集計・提案リスト・担当の全員・スタッフ別）に効きます。日別は、その日の予約の担当者で絞ります。チームや院に関係なく選べます（他の院の人は、上で「全エリア」にすると出ます）。選んだ人は、この端末に覚えておきます。</p></div>` : ''}</section>`;
+}
 function bpSumView(g, today) {
   const V = state.bpv;
   if (!Number.isFinite(V.from) || !Number.isFinite(V.to)) { V.from = toDay(ymOfDay(today) + '-01'); V.to = today; }
   if (V.from > V.to) [V.from, V.to] = [V.to, V.from];
   const allRows = bpRangeStats(V.from, V.to, g).filter(o => o.seen.size || o.props || o.buys);
-  if (!Array.isArray(V.pick)) { try { V.pick = JSON.parse(localStorage.getItem('raiin-bppick') || '[]'); } catch (e) { V.pick = []; } }
-  const picked = V.pick.filter(k => allRows.some(o => o.k === k));
+  const picked = bpPicked();
   let rows = picked.length ? allRows.filter(o => picked.includes(o.k)) : allRows;
   if (state.staff && !picked.length) rows = rows.filter(o => o.k === state.staff);
   rows.sort((a, b) => b.seen.size - a.seen.size || b.buys - a.buys);
@@ -2446,19 +2469,7 @@ function bpSumView(g, today) {
     <span class="chips">${presets.map(([l, a, b]) => `<button class="chip" data-bprange="${a},${b}" aria-pressed="${V.from === a && V.to === b}">${l}</button>`).join('')}</span></div>
   <div class="kpis bpk bpk-big"><div><small>来院した既存の患者さん</small><b>${T.seen.size}人</b><small>来院 ${T.visits}回</small></div><div><small>提案した人</small><b>${T.prop.size}人</b><small>実施率 ${pc(T.prop.size, T.seen.size)}・提案 ${T.props}件</small></div>
     <div><small>成約</small><b>${T.buys}件</b><small>${T.buyP.size}人・成約率 ${pc(T.buyP.size, T.prop.size)}</small></div><div><small>物販の売上</small><b>${yen(T.sales)}</b></div></div>`;
-  const names = allRows.map(o => o.k).sort((a, b) => a.localeCompare(b, 'ja'));
-  const inTeam = (t, k) => t.members.includes(k) || t.members.includes(personOf(k)); // CSVの担当者名（表記ゆれ）でもチームのメンバーとして拾う
-  const teams = (state.teams.list || []).map(t => [t.name, names.filter(k => inTeam(t, k))]).filter(([, m]) => m.length); V.names = names;
-  h = h.replace('<div class="kpis bpk bpk-big">', `<section class="card bppick"><div class="bppickhd"><b>対象者</b>
-      <button class="btn${V.pickOpen ? ' ghost' : ''}" data-act="bpPickOpen" aria-expanded="${!!V.pickOpen}">${V.pickOpen ? '閉じる' : picked.length ? '対象者を変える' : '＋ 対象者を選ぶ'}</button>
-      ${picked.length ? '<button class="lk" data-act="bpPickClear">全員に戻す</button>' : ''}</div>
-    <div class="bpchosen">${picked.length ? picked.map(k => `<button class="chip" data-bppickbtn="${esc(k)}" aria-pressed="true" title="押すと外れます">${esc(k)} ×</button>`).join('') : '<span class="hint">いまは全員です。人を選ぶと、その人たちだけで合計と表を出します。</span>'}</div>
-    ${V.pickOpen ? `<div class="bppickbody">
-      ${teams.length ? `<p class="bplab">チームごとまとめて入れる</p><div class="chips">${teams.map(([n, m]) => `<button class="chip" data-bpteam="${esc(n)}">${esc(n)}（${m.length}人）</button>`).join('')}</div>` : ''}
-      <p class="bplab">1人ずつ選ぶ（押すと色が付きます。もう一度押すと外れます）</p>
-      <div class="chips bpnames">${names.map(k => `<button class="chip" data-bppickbtn="${esc(k)}" aria-pressed="${picked.includes(k)}">${esc(k)}</button>`).join('')}</div>
-      <p class="hint" style="margin-top:8px">チームや院に関係なく選べます（他の院の人は、上で「全エリア」にすると出ます）。選んだ人は、この端末に覚えておきます。</p></div>` : ''}</section>
-  <div class="kpis bpk bpk-big">`);
+
   if (!rows.length) return h + '<p class="empty">この期間に来院した患者さんはいません。</p>';
   h += `<div class="anawrap"><table class="ana bpsum"><tr><th>担当</th><th class="r">既存の患者さん</th><th class="r">提案した人</th><th>提案の実施率</th><th class="r">提案件数</th><th class="r">成約</th><th>成約率</th><th class="r">売上</th></tr>
     ${rows.map(o => `<tr${o.buys ? '' : ' class="bpzero"'}><td><button class="lk" data-staff="${esc(o.k)}">${esc(o.k)}</button></td><td class="r">${o.seen.size}人</td><td class="r">${o.prop.size}人</td><td>${rateCell(o.prop.size, o.seen.size)}</td><td class="r">${o.props}件</td><td class="r"><b>${o.buys}件</b></td><td>${o.prop.size ? rateCell(o.buyP.size, o.prop.size) : '—'}</td><td class="r">${yen(o.sales)}</td></tr>`).join('')}
@@ -2472,18 +2483,20 @@ function viewBp() {
   const V = state.bpv, ym = V.ym, P = bpProducts().map(x => x.n);
   if (V.g && !P.includes(V.g)) V.g = '';
   const months = [nowYm]; for (let i = 0; i < 5; i++) months.push(prevYm(months[months.length - 1]));
-  const tg = bpTargets(ym), mine = tg.filter(pStaffOk), S = bpSummary(mine, ym, V.g);
+  const picked = bpPicked(), pickSet = new Set(picked);
+  const tg = bpTargets(ym), mine = picked.length ? tg.filter(p => pickSet.has(bpPKey(p))) : tg.filter(pStaffOk), S = bpSummary(mine, ym, V.g);
   const rate = (a, b) => (b ? Math.round(a / b * 1000) / 10 + '%' : '—');
   let h = `<p class="guide">物販の提案と購入を、患者さんごとに見られます。購入はCSVから自動で付き、提案は「提案した」「見送り」を押して残します。毎月1日に全員「未提案」から数え直します。対象は回数券・サブスクの既存の患者さんです（その月の新規と、最後の来院から日が空きすぎた離反の人は入りません）。その月に提案した人・物販を買った人は、必ず入ります。</p>
   <div class="anactl"><div class="chips"><button class="chip" data-bpg="" aria-pressed="${!V.g}">全商品</button>${P.map(n => `<button class="chip" data-bpg="${esc(n)}" aria-pressed="${V.g === n}">${esc(n)}</button>`).join('')}</div>
   ${V.sec === 'sum' ? '' : `<select class="anamon on" data-bpym aria-label="月を選ぶ">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${wkYmLabel(k)}</option>`).join('')}</select>`}</div>
   ${V.sec === 'sum' ? '' : `<div class="kpis bpk"><div><small>担当の患者さん</small><b>${S.n}人</b></div><div><small>提案実施率</small><b>${rate(S.prop, S.n)}</b><small>${S.prop}人に提案</small></div><div><small>提案数</small><b>${S.props}件</b></div>
     <div><small>購入率</small><b>${rate(S.buyP, S.prop)}</b><small>提案した人のうち</small></div><div><small>購入数</small><b>${S.buys}個</b></div><div><small>物販の売上</small><b>${yen(S.sales)}</b></div></div>`}
-  <div class="chips" style="margin:6px 0 10px"><button class="chip" data-bpsec="day" aria-pressed="${V.sec === 'day'}">日別</button><button class="chip" data-bpsec="sum" aria-pressed="${V.sec === 'sum'}">集計（期間を選ぶ）</button><button class="chip" data-bpsec="list" aria-pressed="${V.sec === 'list'}">提案リスト（${wkYmLabel(ym)}に予約がある人）</button><button class="chip" data-bpsec="all" aria-pressed="${V.sec === 'all'}">担当の全員</button>${state.staff ? '' : `<button class="chip" data-bpsec="staff" aria-pressed="${V.sec === 'staff'}">スタッフ別</button>`}</div>`;
-  if (V.sec === 'day') return h + bpDayView(mine, ym, V.g, P, today);
+  ${bpPickerHTML(today)}
+  <div class="chips" style="margin:6px 0 10px"><button class="chip" data-bpsec="day" aria-pressed="${V.sec === 'day'}">日別</button><button class="chip" data-bpsec="sum" aria-pressed="${V.sec === 'sum'}">集計（期間を選ぶ）</button><button class="chip" data-bpsec="list" aria-pressed="${V.sec === 'list'}">提案リスト（${wkYmLabel(ym)}に予約がある人）</button><button class="chip" data-bpsec="all" aria-pressed="${V.sec === 'all'}">担当の全員</button>${state.staff && !picked.length ? '' : `<button class="chip" data-bpsec="staff" aria-pressed="${V.sec === 'staff'}">スタッフ別</button>`}</div>`;
+  if (V.sec === 'day') return h + bpDayView(picked.length ? tg : mine, ym, V.g, P, today, picked.length ? pickSet : null);
   if (V.sec === 'sum') return h + bpSumView(V.g, today);
-  if (V.sec === 'staff' && !state.staff) {
-    const by = new Map(); for (const p of tg) { const k = teamMode() ? personP(p) || p.staff : p.staff; if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+  if (V.sec === 'staff' && (!state.staff || picked.length)) {
+    const by = new Map(); for (const p of (picked.length ? mine : tg)) { const k = bpPKey(p); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
     const rows = [...by.entries()].map(([k, ps]) => [k, bpSummary(ps, ym, V.g)]).sort((a, b) => b[1].prop / (b[1].n || 1) - a[1].prop / (a[1].n || 1) || b[1].n - a[1].n);
     h += `<div class="anawrap"><table class="ana"><tr><th>担当</th><th class="r">患者さん</th><th>提案実施率</th><th class="r">提案数</th><th>購入率</th><th class="r">購入数</th><th class="r">売上</th></tr>
       ${rows.map(([k, x]) => `<tr><td><button class="lk" data-staff="${esc(k)}">${esc(k)}</button></td><td class="r">${x.n}</td><td>${rateCell(x.prop, x.n)}</td><td class="r">${x.props}</td><td>${rateCell(x.buyP, x.prop)}</td><td class="r">${x.buys}</td><td class="r">${yen(x.sales)}</td></tr>`).join('')}</table></div>`;

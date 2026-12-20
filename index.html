@@ -311,7 +311,7 @@ table.prices{width:auto} table.prices td{padding:4px 10px 4px 0} table.prices in
 .bprow .slabel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1 1 220px;text-align:left} .bprow .slabel small{color:var(--sub);font-size:12px}
 .bpmid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex:1 1 200px} .bpgs small,.bppast{font-size:11px;color:var(--sub)}
 .bpst{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap} .bp-none{background:#FBEFD9;color:#7A5200} .bp-prop{background:var(--ai-weak);color:var(--ai)} .bp-no{background:var(--line);color:var(--sub)} .bp-buy{background:#DDF0E3;color:var(--tokiwa)}
-.bppick summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline} .bppick summary::-webkit-details-marker{display:none} .bppicks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;margin-top:10px} .bppicks label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:32px;cursor:pointer}
+.bppickhd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px} .bppickhd>b{font-size:16px} .bpchosen{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px} .bppickbody{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)} .bplab{margin:8px 0 6px;font-size:12px;font-weight:700;color:var(--sub)} .bpnames .chip{min-height:40px}
 .bprange{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:0 0 12px} .bprange label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700} .bprange input{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)}
 .bpk-big b{font-size:26px} table.bpsum tr.bpzero td{background:#FBEFD9}
 .bpcnt{font-size:11px;color:var(--ai);font-weight:700;white-space:nowrap}
@@ -775,7 +775,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/19-3';
+const APP_VER = '12/20-1';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2447,9 +2447,17 @@ function bpSumView(g, today) {
   <div class="kpis bpk bpk-big"><div><small>来院した既存の患者さん</small><b>${T.seen.size}人</b><small>来院 ${T.visits}回</small></div><div><small>提案した人</small><b>${T.prop.size}人</b><small>実施率 ${pc(T.prop.size, T.seen.size)}・提案 ${T.props}件</small></div>
     <div><small>成約</small><b>${T.buys}件</b><small>${T.buyP.size}人・成約率 ${pc(T.buyP.size, T.prop.size)}</small></div><div><small>物販の売上</small><b>${yen(T.sales)}</b></div></div>`;
   const names = allRows.map(o => o.k).sort((a, b) => a.localeCompare(b, 'ja'));
-  h = h.replace('<div class="kpis bpk bpk-big">', `<details class="card bppick"${picked.length ? ' open' : ''}><summary><b>対象者を選ぶ</b><span class="wksum">${picked.length ? `${picked.length}人を選択中：${picked.map(esc).join('・')}` : '選ばなければ全員'}</span></summary>
-    <div class="bppicks">${names.map(k => `<label><input type="checkbox" data-bppick="${esc(k)}"${picked.includes(k) ? ' checked' : ''}> ${esc(k)}</label>`).join('')}</div>
-    <p style="margin:8px 0 0">${picked.length ? '<button class="lk" data-act="bpPickClear">選択をすべて外す</button>' : ''}<small class="hint">チームや院に関係なく、選んだ人だけで合計と表を出します（上の担当者の絞り込みより優先）。選んだ人は、この端末に覚えておきます。</small></p></details>
+  const inTeam = (t, k) => t.members.includes(k) || t.members.includes(personOf(k)); // CSVの担当者名（表記ゆれ）でもチームのメンバーとして拾う
+  const teams = (state.teams.list || []).map(t => [t.name, names.filter(k => inTeam(t, k))]).filter(([, m]) => m.length); V.names = names;
+  h = h.replace('<div class="kpis bpk bpk-big">', `<section class="card bppick"><div class="bppickhd"><b>対象者</b>
+      <button class="btn${V.pickOpen ? ' ghost' : ''}" data-act="bpPickOpen" aria-expanded="${!!V.pickOpen}">${V.pickOpen ? '閉じる' : picked.length ? '対象者を変える' : '＋ 対象者を選ぶ'}</button>
+      ${picked.length ? '<button class="lk" data-act="bpPickClear">全員に戻す</button>' : ''}</div>
+    <div class="bpchosen">${picked.length ? picked.map(k => `<button class="chip" data-bppickbtn="${esc(k)}" aria-pressed="true" title="押すと外れます">${esc(k)} ×</button>`).join('') : '<span class="hint">いまは全員です。人を選ぶと、その人たちだけで合計と表を出します。</span>'}</div>
+    ${V.pickOpen ? `<div class="bppickbody">
+      ${teams.length ? `<p class="bplab">チームごとまとめて入れる</p><div class="chips">${teams.map(([n, m]) => `<button class="chip" data-bpteam="${esc(n)}">${esc(n)}（${m.length}人）</button>`).join('')}</div>` : ''}
+      <p class="bplab">1人ずつ選ぶ（押すと色が付きます。もう一度押すと外れます）</p>
+      <div class="chips bpnames">${names.map(k => `<button class="chip" data-bppickbtn="${esc(k)}" aria-pressed="${picked.includes(k)}">${esc(k)}</button>`).join('')}</div>
+      <p class="hint" style="margin-top:8px">チームや院に関係なく選べます（他の院の人は、上で「全エリア」にすると出ます）。選んだ人は、この端末に覚えておきます。</p></div>` : ''}</section>
   <div class="kpis bpk bpk-big">`);
   if (!rows.length) return h + '<p class="empty">この期間に来院した患者さんはいません。</p>';
   h += `<div class="anawrap"><table class="ana bpsum"><tr><th>担当</th><th class="r">既存の患者さん</th><th class="r">提案した人</th><th>提案の実施率</th><th class="r">提案件数</th><th class="r">成約</th><th>成約率</th><th class="r">売上</th></tr>
@@ -2798,8 +2806,14 @@ function render() {
   if (state.tab === 'mem' && state.memFocus && state.memFocus.n) { const el = $('#fMem [name=' + state.memFocus.n + ']'); if (el) { el.focus(); if (state.memFocus.s !== null && state.memFocus.s !== undefined) { try { el.setSelectionRange(state.memFocus.s, state.memFocus.s); } catch (e) { /* 選べない欄もある */ } } else if (el.type === 'email') { const v = el.value; el.value = ''; el.value = v; } /* メール欄は、カーソルを最後に置き直す */ } state.memFocus = null; }
 }
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-bprange],[data-bpday],[data-bp],[data-bpg],[data-bpsec],[data-wkno],[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
+  const el = e.target.closest('[data-bppickbtn],[data-bpteam],[data-bprange],[data-bpday],[data-bp],[data-bpg],[data-bpsec],[data-wkno],[data-team],[data-view],[data-anaper],[data-anasec],[data-pdel],[data-pexcl],[data-pincl],[data-addp],[data-hide],[data-unhide],[data-plist],[data-call],[data-ctmonth],[data-tab],[data-area],[data-store],[data-staff],[data-min],[data-onlynew],[data-tick],[data-ct],[data-ctdel],[data-calmode],[data-month],[data-pace],[data-id],[data-act]'); if (!el) return;
   const d = el.dataset;
+  if (d.bppickbtn !== undefined || d.bpteam !== undefined) {
+    const L = new Set(state.bpv.pick || []);
+    if (d.bpteam !== undefined) { const t = state.teams.list.find(x => x.name === d.bpteam); if (t) (state.bpv.names || []).filter(k => t.members.includes(k) || t.members.includes(personOf(k))).forEach(k => L.add(k)); }
+    else L.has(d.bppickbtn) ? L.delete(d.bppickbtn) : L.add(d.bppickbtn);
+    state.bpv.pick = [...L]; try { localStorage.setItem('raiin-bppick', JSON.stringify(state.bpv.pick)); } catch (e) {} render(); return;
+  }
   if (d.bprange) { const [a, b] = d.bprange.split(',').map(Number); state.bpv.from = a; state.bpv.to = b; render(); return; }
   if (d.bpday !== undefined) { state.bpv.day = Number(d.bpday); render(); return; }
   if (d.bp !== undefined && d.pid) { bpRecord(d.pid, d.g, d.bp, d.day !== undefined ? Number(d.day) : undefined); if (state.openId === d.pid && $('#dlg').open) openPatient(d.pid, true); render(); return; }
@@ -2841,6 +2855,7 @@ document.addEventListener('click', e => {
     for (const p of ps) saveContacts(p, countedContacts(p).map(c => Object.assign({}, c)), `重複を整理しました（${n}件）。`);
   }
   else if (d.act === 'undo') { const u = state.undo; state.undo = null; if (u) u(); }
+  else if (d.act === 'bpPickOpen') { state.bpv.pickOpen = !state.bpv.pickOpen; render(); }
   else if (d.act === 'bpPickClear') { state.bpv.pick = []; try { localStorage.removeItem('raiin-bppick'); } catch (e) {} render(); }
   else if (d.act === 'saveBp' && isAdmin()) {
     const list = $('#bpText').value.split(/\n/).map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.+?)[：:](.*)$/); const n = (m ? m[1] : l).trim(); return { n, m: (m ? m[2] : n).split(/[、,，・\/／]/).map(x => x.trim()).filter(Boolean) }; }).filter(x => x.n);
@@ -2871,7 +2886,6 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.alias !== undefined && isAdmin()) { const raw = t.dataset.alias; state.teams.alias[raw] = t.value; personMemo.clear(); enqueue(() => FB.set('config/teams', { alias: { [raw]: t.value } }, true).then(() => flash('名前の対応を保存しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && t.dataset.own !== undefined && isAdmin()) { const id = t.dataset.own; state.teams.own[id] = t.value; enqueue(() => FB.set('config/teams', { own: { [id]: t.value } }, true).then(() => flash(t.value ? `担当を${t.value}さんにしました。` : '担当を自動（最後の担当）に戻しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
-  if (t.dataset && t.dataset.bppick !== undefined) { const k = t.dataset.bppick, L = new Set(state.bpv.pick || []); t.checked ? L.add(k) : L.delete(k); state.bpv.pick = [...L]; try { localStorage.setItem('raiin-bppick', JSON.stringify(state.bpv.pick)); } catch (e) {} render(); return; }
   if (t.dataset && (t.dataset.bpfrom !== undefined || t.dataset.bpto !== undefined)) { if (t.value) state.bpv[t.dataset.bpfrom !== undefined ? 'from' : 'to'] = toDay(t.value); render(); return; }
   if (t.dataset && t.dataset.bpym !== undefined) { state.bpv.ym = t.value; render(); return; }
   if (t.dataset && t.dataset.wkym !== undefined) { state.wk = { ym: t.value, no: 1, open: '' }; render(); return; }

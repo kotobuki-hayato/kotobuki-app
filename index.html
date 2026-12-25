@@ -329,6 +329,7 @@ table.bpd td{vertical-align:middle}
 .wktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px} .wktiles>div{background:rgba(255,255,255,.08);border-radius:10px;padding:8px 10px} .wktiles small{display:block;font-size:11px;opacity:.8} .wktiles b{font-size:16px}
 .wkhero .wkup{color:#9fd3a8} .wkhero .wkdn{color:#f2b8a8} .wkhero .wkok{color:#f5d27a}
 .wkbar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin:6px 0 10px} .wkbar i{display:block;height:100%;background:var(--ai);border-radius:999px}
+.wkgoalhd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px} .wkgoalhd h2{margin:0} .wkgoalhd .btn{margin-left:auto}
 .wkgoal summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px} .wkgoal summary::-webkit-details-marker{display:none} .wkgoal summary h2{margin:0} .wkgoal summary h2::before{content:"▸ ";color:var(--sub);font-size:14px} .wkgoal[open] summary h2::before{content:"▾ "} .wksum{font-size:13px;color:var(--sub)} .wkgoal>p{margin:10px 0} table.wkgt td{vertical-align:middle} table.wkgt input{width:140px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:15px;text-align:right;background:var(--surface);color:var(--ink)} table.wkgt input:placeholder-shown{border-style:dashed}
 .wkgoal .wkform{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end} .wkform label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700} .wkform select,.wkform input{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink)} .wkform input{width:170px}
 .wkhd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:18px 0 8px} .wkhd h2{margin:0;font-size:18px} .wkhd small{color:var(--sub)}
@@ -775,7 +776,7 @@ if (typeof module !== 'undefined') module.exports = { toDay, dayISO, parseCSV, d
 </script>
 <script>
 /* ===== 画面 ===== */
-const APP_VER = '12/20-2';
+const APP_VER = '12/25-1';
 const fbReady = new Promise(r => { window.fbReady = r; });
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const md = n => { const d = dayToDate(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
@@ -2674,11 +2675,13 @@ function viewWeekly() {
     </summary><dl class="wkrows">${rows(m).map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl></details>`;
   }).join('')}</div>
   ${noMatch.length ? `<p class="hint">CSVの担当者名と結びついていないメンバー：${noMatch.map(esc).join('・')}（設定の「名前の対応」で決められます。この期間に担当がなかっただけの場合もあります）</p>` : ''}
-  <details class="card wkgoal" id="wkGoals"${missing ? ' open' : ''}><summary><h2>${wkYmLabel(ym)}の目標</h2><span class="wksum">${ms.length - missing}/${ms.length}人 入力済み　チーム合計 ${tm ? yen(tm) : '—'}</span></summary>
+  ${(() => { if (state.wk.goalOpen === undefined) state.wk.goalOpen = missing > 0; return ''; })()}<section class="card wkgoal" id="wkGoals"><div class="wkgoalhd"><h2>${wkYmLabel(ym)}の目標</h2><span class="wksum">${ms.length - missing}/${ms.length}人 入力済み　チーム合計 ${tm ? yen(tm) : '—'}</span>
+    <button class="btn${state.wk.goalOpen ? ' ghost' : ''}" data-act="wkGoalToggle" aria-expanded="${!!state.wk.goalOpen}">${state.wk.goalOpen ? '閉じる' : '目標を入れる・見る'}</button></div>
+    ${state.wk.goalOpen ? `
     <p>月の目標を入れると、週の目標は自動で出ます。前の週までに足りない分は残りの週に上乗せされます（前倒しで達成していても下げません）。入れた欄から出ると保存されます。</p>
     <div class="anawrap"><table class="ana wkgt"><tr><th>名前</th><th class="r">月の目標（円）</th>${isM ? '' : `<th class="r">第${w.no}週の目標</th><th class="r">うち上乗せ</th>`}</tr>
     ${ms.map(m => `<tr><td>${esc(m.name)}${m.leader ? '<i class="ldr">リーダー</i>' : ''}</td><td class="r"><input type="number" inputmode="numeric" min="0" step="10000" data-wkgoal="${esc(m.name)}" value="${m.g.month || ''}" placeholder="未入力" aria-label="${esc(m.name)}さんの月の目標"></td>${isM ? '' : `<td class="r">${m.g.goal ? yen(m.g.goal) : '—'}</td><td class="r">${m.g.extra ? '+' + yen(m.g.extra) : '—'}</td>`}</tr>`).join('')}
-    <tr class="tot"><td>チーム合計</td><td class="r">${tm ? yen(tm) : '—'}</td>${isM ? '' : `<td class="r">${tg ? yen(tg) : '—'}</td><td class="r"></td>`}</tr></table></div></details>
+    <tr class="tot"><td>チーム合計</td><td class="r">${tm ? yen(tm) : '—'}</td>${isM ? '' : `<td class="r">${tg ? yen(tg) : '—'}</td><td class="r"></td>`}</tr></table></div>` : ''}</section>
   <details class="card"><summary><b>数え方</b></summary><ul class="hint">
     <li>売上は、会計の明細（割引を引いた額）を、その予約の担当者に入れています。院は問いません。</li>
     <li>新規売上：初めての来院（新規）から30日以内の会計。新規数：初めて来院した人の数。新規LTV＝新規売上÷新規数（その週の分）。</li>
@@ -2833,7 +2836,8 @@ document.addEventListener('click', e => {
   if (d.bpg !== undefined) { state.bpv.g = d.bpg; render(); return; }
   if (d.bpsec) { state.bpv.sec = d.bpsec; render(); return; }
   if (d.wkno !== undefined) { state.wk.no = Number(d.wkno); state.wk.open = ''; render(); }
-  else if (d.act === 'wkGoTo') { const g = $('#wkGoals'); if (g) { g.open = true; g.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+  else if (d.act === 'wkGoTo') { state.wk.goalOpen = true; render(); const g = $('#wkGoals'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else if (d.act === 'wkGoalToggle') { state.wk.goalOpen = !state.wk.goalOpen; render(); }
   else if (d.anaper) { state.anaPer = d.anaper; render(); }
   else if (d.anasec) { state.anaSec = d.anasec; render(); }
   else if (d.pdel) { const before = Object.assign({}, state.plans[d.pdel] || {}); planPatch(d.pid, d.pdel, { a: null, n: null, nm: null, ad: null }, 'この月の一覧から消しました。', () => { const p = model.patients.find(q => q.id === d.pid); if (p) savePlan(p, d.pdel, before, false, '元に戻しました。'); }); }
@@ -2901,7 +2905,7 @@ document.addEventListener('change', e => {
   if (t.dataset && t.dataset.own !== undefined && isAdmin()) { const id = t.dataset.own; state.teams.own[id] = t.value; enqueue(() => FB.set('config/teams', { own: { [id]: t.value } }, true).then(() => flash(t.value ? `担当を${t.value}さんにしました。` : '担当を自動（最後の担当）に戻しました。'), () => flash('保存できませんでした。'))); rebuild(); return; }
   if (t.dataset && (t.dataset.bpfrom !== undefined || t.dataset.bpto !== undefined)) { if (t.value) state.bpv[t.dataset.bpfrom !== undefined ? 'from' : 'to'] = toDay(t.value); render(); return; }
   if (t.dataset && t.dataset.bpym !== undefined) { state.bpv.ym = t.value; render(); return; }
-  if (t.dataset && t.dataset.wkym !== undefined) { state.wk = { ym: t.value, no: 1, open: '' }; render(); return; }
+  if (t.dataset && t.dataset.wkym !== undefined) { state.wk = { ym: t.value, no: 1, open: '', goalOpen: state.wk && state.wk.goalOpen }; render(); return; }
   if (t.dataset && t.dataset.wkgoal !== undefined && isAdmin()) {
     const who = t.dataset.wkgoal, ym = state.wk.ym, v = t.value === '' ? 0 : Math.round(Number(t.value));
     if (!Number.isFinite(v) || v < 0) { flash('月の目標を数字で入れてください。'); return; }
